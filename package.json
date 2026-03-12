@@ -1,0 +1,64 @@
+{
+  "name": "resumeflow-extension",
+  "version": "2.0.0",
+  "description": "AI-powered job application form filler. Auto-fill forms with your resume data using intelligent field mapping.",
+  "author": {
+    "name": "Vikraman SP",
+    "email": "s.p.vikraman0404@gmail.com",
+    "url": "https://github.com/vikraman111"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vikraman111/ResumeFlow-Extension.git"
+  },
+  "homepage": "https://github.com/vikraman111/ResumeFlow-Extension",
+  "bugs": {
+    "url": "https://github.com/vikraman111/ResumeFlow-Extension/issues",
+    "email": "s.p.vikraman0404@gmail.com"
+  },
+  "keywords": [
+    "job-application",
+    "form-filler",
+    "ai",
+    "resume",
+    "automation",
+    "browser-extension",
+    "chrome-extension",
+    "firefox-addon",
+    "groq",
+    "llm"
+  ],
+  "scripts": {
+    "package": "bash package.sh",
+    "test": "echo 'Manual testing required. See CONTRIBUTING.md'",
+    "lint": "echo 'Using browser built-in validation'",
+    "build": "bash package.sh"
+  },
+  "browser": {
+    "chrome": "90+",
+    "firefox": "60+",
+    "edge": "90+",
+    "opera": "76+"
+  },
+  "files": [
+    "resumeflow/manifest.json",
+    "resumeflow/background/",
+    "resumeflow/content/",
+    "resumeflow/popup/",
+    "resumeflow/options/",
+    "resumeflow/icons/",
+    "README.md",
+    "LICENSE",
+    "CONTRIBUTING.md"
+  ],
+  "devDependencies": {},
+  "dependencies": {},
+  "engines": {
+    "node": ">=12.0.0"
+  },
+  "directories": {
+    "doc": ".",
+    "lib": "resumeflow"
+  }
+}
