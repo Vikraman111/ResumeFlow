@@ -409,7 +409,7 @@ await check('no uncaught page errors', async () => assert.deepEqual(pageErrors, 
 // screenshots for manual review, in both themes
 const shots = join(root, 'test-results');
 await opt.setViewportSize({ width: 1280, height: 860 });
-await pop.setViewportSize({ width: 360, height: 560 });
+await pop.setViewportSize({ width: 360, height: 360 });
 for (const theme of ['light', 'dark']) {
   await opt.click(`[data-theme-choice="${theme}"]`);
   await opt.evaluate(() => window.scrollTo(0, 0));
@@ -421,7 +421,7 @@ for (const theme of ['light', 'dark']) {
   await opt.screenshot({ path: join(shots, `options-apps-${theme}.png`) });
   await pop.reload();
   await pop.waitForFunction(() => document.querySelector('#name').textContent !== 'No profile yet');
-  await pop.screenshot({ path: join(shots, `popup-${theme}.png`) });
+  await pop.screenshot({ path: join(shots, `popup-${theme}.png`), clip: { x: 0, y: 0, width: 360, height: await pop.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height)) } });
   await classic.reload();
   await fillPage(classic);
   await classic.waitForTimeout(500);
