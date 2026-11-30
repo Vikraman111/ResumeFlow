@@ -113,7 +113,7 @@
     { id: 'edu-diploma', title: 'Diploma (if any)', icon: '📘', fields: eduFields('edu.diploma', { branch: true, schoolLabel: 'Institute', board: true, city: true, startYear: true }) },
     { id: 'edu-ssc', title: 'Class 10', icon: '📗', fields: eduFields('edu.ssc', { board: true, schoolLabel: 'School', city: true, important: true }) },
     {
-      id: 'edu-extra', title: 'Education — other', icon: '📝',
+      id: 'edu-extra', title: 'Backlogs and gaps', icon: '📝',
       fields: [
         { path: 'edu.highest', label: 'Highest qualification', type: 'select', options: ['Post-graduation', 'Graduation', 'Diploma', 'Class 12'], important: true },
         { path: 'edu.backlogs', label: 'Active backlogs / arrears', type: 'number', placeholder: '0' },
@@ -178,8 +178,12 @@
         overwrite: false,     // replace values already present in the form
         useAI: true,          // ask AI for questions the rules + saved answers can't answer
         attachResume: true,   // attach stored resume PDF to resume upload fields
-        showPanel: true
-      }
+        showPanel: true,
+        autoNext: true,       // after you press Autofill, also fill new steps of the same form
+        addEntries: true,     // click "Add another" for extra jobs / degrees
+        trackApplications: true
+      },
+      ui: { theme: 'system' } // 'system' | 'light' | 'dark'
     };
   }
 
@@ -343,6 +347,14 @@
     };
   }
 
+  // Applies the saved theme to an extension page (popup / settings).
+  function applyTheme(theme) {
+    var root = document.documentElement;
+    if (theme === 'light' || theme === 'dark') root.setAttribute('data-theme', theme);
+    else root.removeAttribute('data-theme');
+    try { localStorage.setItem('rf-theme', theme || 'system'); } catch (e) { /* ignore */ }
+  }
+
   function saveProfile(profile) { return RF.api.storage.local.set({ profile: profile }); }
   function saveSettings(settings) { return RF.api.storage.local.set({ settings3: settings }); }
   function saveAnswers(answers) { return RF.api.storage.local.set({ answers: answers }); }
@@ -404,7 +416,7 @@
     getPath: getPath, setPath: setPath, merge: merge, isFilled: isFilled,
     allFields: allFields, isVisibleField: isVisibleField, completeness: completeness,
     migrateV2: migrateV2, loadAll: loadAll,
-    saveProfile: saveProfile, saveSettings: saveSettings, saveAnswers: saveAnswers,
+    saveProfile: saveProfile, saveSettings: saveSettings, saveAnswers: saveAnswers, applyTheme: applyTheme,
     fullName: fullName, aiSummary: aiSummary
   };
 })(globalThis);

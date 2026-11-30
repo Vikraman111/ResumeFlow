@@ -4,8 +4,7 @@
   var $ = function (id) { return document.getElementById(id); };
 
   function openSettings(hash) {
-    var url = api.runtime.getURL('options/options.html') + (hash ? '#' + hash : '');
-    api.tabs.create({ url: url });
+    api.tabs.create({ url: api.runtime.getURL('options/options.html') + (hash ? '#' + hash : '') });
     window.close();
   }
 
@@ -26,36 +25,39 @@
 
   async function render() {
     var data = await RF.profile.loadAll();
+    RF.theme.mount($('theme'), data.settings, { compact: true });
     var p = data.profile;
     var name = RF.profile.fullName(p);
     $('name').textContent = name || 'No profile yet';
-    $('email').textContent = p.contact.email || 'Add your details in Settings';
-    $('avatar').textContent = name ? name.split(' ').map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase() : '?';
     var c = RF.profile.completeness(p);
     $('meter').style.width = c.percent + '%';
-    $('meter-txt').textContent = 'Profile ' + c.percent + '% complete';
-    $('complete').textContent = c.percent >= 100 ? 'Edit profile →' : 'Complete profile →';
-    $('missing').textContent = c.missing.length ? 'Missing: ' + c.missing.slice(0, 3).join(', ') + (c.missing.length > 3 ? ' +' + (c.missing.length - 3) + ' more' : '') : '';
+    $('meter-bar').setAttribute('aria-valuenow', String(c.percent));
+    $('pct').textContent = c.percent + '%';
+    $('complete').textContent = c.percent >= 100 ? 'Edit profile' : name ? 'Finish profile' : 'Set up profile';
+    $('missing').textContent = !name ? 'Add your details once and every form gets them.' : c.missing.length ? 'Missing: ' + c.missing.slice(0, 2).join(', ') + (c.missing.length > 2 ? ' and ' + (c.missing.length - 2) + ' more' : '') : 'Profile complete';
 
     var cfg = RF.providers.resolve(data.settings.ai);
     var aiTxt;
-    if (cfg.kind === 'none') aiTxt = 'Off — fills from your profile and saved answers only';
-    else if (!RF.providers.isReady(cfg)) aiTxt = cfg.name.replace(/\s*\(.*\)/, '') + ' — not set up yet';
-    else if (!data.settings.fill.useAI) aiTxt = 'Paused in settings';
-    else aiTxt = cfg.name.replace(/\s*\(.*\)/, '') + ' · ' + cfg.model;
+    if (cfg.kind === 'none') aiTxt = 'Off';
+    else if (!RF.providers.isReady(cfg)) aiTxt = cfg.short + ', not set up';
+    else if (!data.settings.fill.useAI) aiTxt = 'Paused';
+    else aiTxt = cfg.short;
     $('ai-status').textContent = aiTxt;
+    $('ai-status').title = cfg.model || '';
     $('answers-count').textContent = data.answers.length ? data.answers.length + ' saved answer' + (data.answers.length > 1 ? 's' : '') : '';
+
+    var got = await api.storage.local.get('applications');
+    var apps = Array.isArray(got.applications) ? got.applications : [];
+    var week = apps.filter(function (a) { return Date.now() - a.firstFilled < 7 * 864e5; }).length;
+    $('apps').textContent = apps.length ? apps.length + ' tracked' + (week ? ', ' + week + ' this week' : '') : 'None yet';
 
     try {
       var cmds = await api.commands.getAll();
       var f = cmds.filter(function (x) { return x.name === 'fill-form'; })[0];
-      $('shortcut').textContent = f && f.shortcut ? 'Shortcut: ' + f.shortcut : '';
+      $('shortcut').textContent = f && f.shortcut ? f.shortcut : '';
     } catch (e) { /* ignore */ }
 
-    try {
-      var has = await api.permissions.contains({ origins: ['<all_urls>'] });
-      $('perm').hidden = has;
-    } catch (e) { $('perm').hidden = true; }
+    try { $('perm').hidden = await api.permissions.contains({ origins: ['<all_urls>'] }); } catch (e) { $('perm').hidden = true; }
   }
 
   async function fill() {
@@ -67,18 +69,19 @@
       var tab = await activeTab();
       if (!tab) throw new Error('No active tab.');
       var res = await api.runtime.sendMessage({ type: 'RF_FILL_TAB', tabId: tab.id });
-      if (!res) throw new Error('No response from the extension. Try reloading it.');
+      if (!res) throw new Error('The extension did not answer. Reload it from the extensions page.');
       if (res.error) throw new Error(res.error);
-      if (res.busy) { showResult('Already filling this page — check the panel on the page.'); return; }
-      if (!res.fields) { showResult('No form fields found on this page. Open the application form (you may need to click Apply first).'); return; }
+      if (res.busy) { showResult('Already filling this page. Check the panel on the page.'); return; }
+      if (!res.fields) { showResult('No form fields on this page yet. Open the application form (you may need to press Apply on the site first).'); return; }
       var chips = node('div', 'chips');
-      [['Filled', res.filled], ['From saved answers', res.saved], ['By AI', res.ai], ['Need you', res.needs], ['Kept existing', res.skippedExisting]]
+      [['Filled', res.filled, 'leaf'], ['From saved answers', res.saved], ['By AI', res.ai], ['Need you', res.needs, 'marigold'], ['Kept as they were', res.skippedExisting]]
         .filter(function (x) { return x[1] || x[0] === 'Filled'; })
-        .forEach(function (x) { var c = node('span', 'chip'); c.appendChild(node('b', '', String(x[1]))); c.appendChild(document.createTextNode(' ' + x[0])); chips.appendChild(c); });
-      var parts = [res.needs ? 'Review the highlighted fields on the page before submitting.' : 'Done — review the page before submitting.'];
+        .forEach(function (x) { var c = node('span', 'chip' + (x[2] ? ' ' + x[2] : '')); c.appendChild(node('b', '', String(x[1]))); c.appendChild(document.createTextNode(' ' + x[0])); chips.appendChild(c); });
+      var parts = [res.needs ? 'Answer the highlighted questions, then review and submit on the site.' : 'All detected fields are filled. Review the page, then submit on the site.'];
       if (res.aiError) parts.push(node('div', 'ai-err', 'AI: ' + res.aiError));
       parts.push(chips);
       showResult(parts);
+      render();
     } catch (e) {
       showResult(e.message || String(e), true);
     } finally {
@@ -91,8 +94,9 @@
     render();
     $('fill').addEventListener('click', fill);
     $('open-settings').addEventListener('click', function () { openSettings(); });
-    $('complete').addEventListener('click', function (e) { e.preventDefault(); openSettings('profile'); });
+    $('complete').addEventListener('click', function (e) { e.preventDefault(); openSettings('start'); });
     $('ai-change').addEventListener('click', function (e) { e.preventDefault(); openSettings('ai'); });
+    $('apps-view').addEventListener('click', function (e) { e.preventDefault(); openSettings('applications'); });
     $('clear').addEventListener('click', async function (e) {
       e.preventDefault();
       var tab = await activeTab();

@@ -9,12 +9,16 @@
     "build": "node scripts/build.mjs",
     "package": "node scripts/build.mjs --zip",
     "test": "node --test tests/unit/*.test.mjs",
-    "test:e2e": "node scripts/build.mjs && node tests/e2e/run.mjs"
+    "test:e2e": "node scripts/build.mjs && node tests/e2e/run.mjs",
+    "test:firefox": "node scripts/build.mjs && node tests/e2e/firefox.mjs"
   },
   "engines": {
     "node": ">=18"
   },
   "devDependencies": {
-    "playwright": "^1.65.1"
+    "@puppeteer/browsers": "^3.3.0",
+    "pdfjs-dist": "^6.5.438",
+    "playwright": "^1.65.1",
+    "puppeteer-core": "^25.19.0"
   }
 }

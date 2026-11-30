@@ -6,15 +6,15 @@
   var RF = g.RF = g.RF || {};
 
   var PROVIDERS = [
-    { id: 'none', name: 'Off — rules + saved answers only', kind: 'none', needsKey: false },
-    { id: 'groq', name: 'Groq (free tier, fast)', kind: 'openai', baseUrl: 'https://api.groq.com/openai/v1', needsKey: true, defaultModel: 'llama-3.3-70b-versatile', keyUrl: 'https://console.groq.com/keys' },
-    { id: 'openai', name: 'OpenAI', kind: 'openai', baseUrl: 'https://api.openai.com/v1', needsKey: true, defaultModel: 'gpt-4.1-mini', keyUrl: 'https://platform.openai.com/api-keys' },
-    { id: 'anthropic', name: 'Anthropic (Claude)', kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', needsKey: true, defaultModel: 'claude-opus-5-5', keyUrl: 'https://console.anthropic.com/settings/keys', hint: 'claude-haiku-5-5 is a much cheaper choice that works well for forms.' },
-    { id: 'openrouter', name: 'OpenRouter (many models, one key)', kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1', needsKey: true, defaultModel: 'meta-llama/llama-3.3-70b-instruct', keyUrl: 'https://openrouter.ai/keys' },
-    { id: 'gemini', name: 'Google Gemini', kind: 'openai', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', needsKey: true, defaultModel: 'gemini-2.5-flash', keyUrl: 'https://aistudio.google.com/apikey' },
-    { id: 'ollama', name: 'Ollama (local, on your laptop)', kind: 'openai', baseUrl: 'http://localhost:11434/v1', needsKey: false, local: true, defaultModel: 'llama3.1:8b' },
-    { id: 'lmstudio', name: 'LM Studio (local, on your laptop)', kind: 'openai', baseUrl: 'http://localhost:1234/v1', needsKey: false, local: true, defaultModel: '' },
-    { id: 'custom', name: 'Custom OpenAI-compatible server', kind: 'openai', baseUrl: '', needsKey: false, local: true, defaultModel: '' }
+    { id: 'none', short: 'Off', name: 'Off — rules + saved answers only', kind: 'none', needsKey: false },
+    { id: 'groq', short: 'Groq', name: 'Groq (free tier, fast)', kind: 'openai', baseUrl: 'https://api.groq.com/openai/v1', needsKey: true, defaultModel: 'llama-3.3-70b-versatile', keyUrl: 'https://console.groq.com/keys' },
+    { id: 'openai', short: 'OpenAI', name: 'OpenAI', kind: 'openai', baseUrl: 'https://api.openai.com/v1', needsKey: true, defaultModel: 'gpt-4.1-mini', keyUrl: 'https://platform.openai.com/api-keys' },
+    { id: 'anthropic', short: 'Claude', name: 'Anthropic (Claude)', kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', needsKey: true, defaultModel: 'claude-opus-5-5', keyUrl: 'https://console.anthropic.com/settings/keys', hint: 'claude-haiku-5-5 is a much cheaper choice that works well for forms.' },
+    { id: 'openrouter', short: 'OpenRouter', name: 'OpenRouter (many models, one key)', kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1', needsKey: true, defaultModel: 'meta-llama/llama-3.3-70b-instruct', keyUrl: 'https://openrouter.ai/keys' },
+    { id: 'gemini', short: 'Gemini', name: 'Google Gemini', kind: 'openai', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', needsKey: true, defaultModel: 'gemini-2.5-flash', keyUrl: 'https://aistudio.google.com/apikey' },
+    { id: 'ollama', short: 'Ollama', name: 'Ollama (local, on your laptop)', kind: 'openai', baseUrl: 'http://localhost:11434/v1', needsKey: false, local: true, defaultModel: 'llama3.1:8b' },
+    { id: 'lmstudio', short: 'LM Studio', name: 'LM Studio (local, on your laptop)', kind: 'openai', baseUrl: 'http://localhost:1234/v1', needsKey: false, local: true, defaultModel: '' },
+    { id: 'custom', short: 'Custom server', name: 'Custom OpenAI-compatible server', kind: 'openai', baseUrl: '', needsKey: false, local: true, defaultModel: '' }
   ];
 
   function getProvider(id) {
@@ -28,7 +28,7 @@
     var p = getProvider(id);
     var base = ((ai && ai.baseUrls && ai.baseUrls[id]) || p.baseUrl || '').trim().replace(/\/+$/, '');
     return {
-      id: p.id, name: p.name, kind: p.kind, local: !!p.local, needsKey: p.needsKey,
+      id: p.id, name: p.name, short: p.short || p.name, kind: p.kind, local: !!p.local, needsKey: p.needsKey,
       baseUrl: base,
       key: ((ai && ai.keys && ai.keys[id]) || '').trim(),
       model: ((ai && ai.models && ai.models[id]) || p.defaultModel || '').trim()

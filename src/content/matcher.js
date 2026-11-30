@@ -101,7 +101,8 @@
     R('countryCode', { ac: ['tel-country-code'], label: [/country ?code|dial(l)?ing ?code|\bisd\b|phone code|calling code/], attr: [/country ?code|dial ?code|\bisd\b|phone ?code|calling ?code/], not: [/\bwith\b|number|\bno\b|mobile no|phone no/] }),
     R('contact.email', { ac: ['email'], type: ['email'], label: [/e ?mail/], attr: [/e ?mail/], not: [/alternate|alternative|secondary|other|referr|manager|father|mother|guardian|personal email of|hr\b|recruiter/] }),
     R('contact.altPhone', { label: [/(alternate|alternative|secondary|other|alt|additional|second) (phone|mobile|contact|number|no)/], attr: [/(alternate|alternative|secondary|alt|other) ?(phone|mobile|contact|number)/] }),
-    R('contact.phone', { ac: ['tel', 'tel-national', 'mobile'], type: ['tel'], label: [/\bphone\b|\bmobile\b|contact (no|number)|\bcell\b|whats ?app|\bmob\b|telephone|\bcontact\b/], attr: [/\bphone\b|\bmobile\b|\bmob\b|contact ?(no|number)|\bcell\b|whats ?app|\btel\b/], not: [/alternate|alternative|secondary|\bother\b|\balt\b|additional|emergency|landline|referr|father|mother|guardian|extension|\bext\b|office|otp|verify|email|pin ?code|zip|postal/] }),
+    R('contact.phone', { ac: ['tel', 'tel-national', 'mobile'], type: ['tel'], label: [/\bphone\b|\bmobile\b|contact (no|number)|\bcell\b|whats ?app|\bmob\b|telephone|\bcontact\b/], attr: [/\bphone\b|\bmobile\b|\bmob\b|contact ?(no|number)|\bcell\b|whats ?app|\btel\b/], not: [/alternate|alternative|secondary|\bother\b|\balt\b|additional|emergency|landline|referr|father|mother|guardian|extension|\bext\b|office|otp|verify|email|pin ?code|zip|postal|device|phone type|type of phone/] }),
+    R('phoneType', { kinds: ['select', 'radio', 'combobox'], label: [/phone (device )?type|device type|type of phone/], attr: [/phone ?(device ?)?type|device ?type/] }),
     R('contact.linkedin', { label: [/linked ?in/], attr: [/linked ?in/], ph: [/linkedin/] }),
     R('contact.github', { label: [/git ?hub/], attr: [/git ?hub/], ph: [/github/] }),
     R('contact.portfolio', { ac: ['url'], label: [/portfolio|personal (website|site|url)|\bwebsite\b|\bblog\b|other (link|url)|\burl\b|personal link/], attr: [/portfolio|website|\bblog\b|personal ?url/], not: [/linked ?in|git ?hub|company|employer|job|posting|twitter|facebook|instagram/] }),
@@ -119,7 +120,7 @@
     // Career
     R('career.status', { kinds: ['select', 'radio', 'combobox'], label: [/\bfresher\b|experience (level|status|type)|are you experienced|work status|candidate type|professional status|employment status/], attr: [/fresher|exp(erience)? ?(level|status|type)/] }),
     R('career.exp', { label: [/total (work |relevant |it |professional )?experience|years of (work |relevant |professional )?experience|experience in (years|months)|work experience \(?(years|yrs|in)|relevant experience|how many years|\bexp(erience)?\b ?\(?(years|yrs|months)|^experience$|^total exp|overall experience|\bexperience\b ?\(?yrs/], attr: [/total ?exp|exp(erience)? ?(years|yrs|months)|years ?of ?exp|\bexp ?yr/], not: [/describe|detail|summary|company|letter|certificate|employer|domain|tell us|share|previous|role|job title|desc/] }),
-    R('career.currentCompany', { ac: ['organization'], label: [/current (company|employer|organi[sz]ation)|present (company|employer|organi[sz]ation)|company name|employer name|^employer$|organi[sz]ation name|^company$|^organization$|current workplace|where do you (currently )?work/], attr: [/current ?(company|employer|org)|company ?name|employer ?name|\bemployer\b/], not: [/previous|past|last|college|school|universit|referr|dream|applying|position|title|role|address|city|location/] }),
+    R('career.currentCompany', { ac: ['organization'], label: [/current (company|employer|organi[sz]ation)|present (company|employer|organi[sz]ation)|company name|employer name|^employer$|organi[sz]ation name|^company$|^organization$|current workplace|where do you (currently )?work/], attr: [/current ?(company|employer|org)|company ?name|employer ?name|\bemployer\b|^org$|\borg\b/], not: [/previous|past|last|college|school|universit|referr|dream|applying|position|title|role|address|city|location/] }),
     R('career.currentTitle', { ac: ['organization-title'], label: [/current (designation|role|title|position|job title)|\bdesignation\b|^job title$|^title$|^role$|^current role|present (designation|role|position)/], attr: [/current ?(designation|title|role|position)|designation|job ?title/], not: [/applying|applied|apply|desired|preferred|previous|position applied|which role|interested|salutation/] }),
     R('career.currentCity', { label: [/current (city|location)|present (city|location)|where (are you|do you) (currently )?(based|located|live)|current work location|current place/], attr: [/current ?(city|location)/], not: [/preferred|address/] }),
     R('career.preferredLocations', { label: [/preferred (job |work )?(locations?|city|cities)|location preference|desired location|willing to work (in|at|from)|choice of location|preferred place/], attr: [/pref(erred)? ?(location|city)/] }),
@@ -149,13 +150,45 @@
     R('other.laptop', { label: [/\blaptop\b|own (a )?(computer|pc|system)|internet connection|broadband/] })
   ];
 
+  var WORK_SEC = /work experience|employment|\bexperience\b|work history|professional experience|career history|previous (job|company|employer)|job history|internships?/;
+  var EDU_SEC = /education|academic|qualification|schooling/;
+  function isWorkContext(d) {
+    var t = lower([d.section, d.legend].join(' '));
+    return WORK_SEC.test(t) && !EDU_SEC.test(t);
+  }
+  function isEduContext(d) { return EDU_SEC.test(lower([d.section, d.legend].join(' '))); }
+
+  // Fields whose meaning depends on the block they sit in (work-history entries, education
+  // entries without a 10th/12th/UG/PG marker, Workday-style From/To dates).
+  function contextKey(d, L) {
+    if (d.kind === 'file') return null;
+    if (isWorkContext(d)) {
+      if (d.kind === 'checkbox' && /current(ly)? (work|working|employed|job)|i (currently )?work here|present|till date|still work/.test(L)) return { key: 'exp.current', score: 85 };
+      if (/^(job |position |role )?title$|^designation$|^role$|^position$|job title|designation/.test(L) && !/applying|applied/.test(L)) return { key: 'exp.title', score: 85 };
+      if (/^company$|company( name)?$|^employer( name)?$|organi[sz]ation( name)?$/.test(L)) return { key: 'exp.company', score: 85 };
+      if (/^(job |work |company )?location$/.test(L)) return { key: 'exp.location', score: 80 };
+      if (/^(from|start|start date|from date|joining date|date of joining|start month|start year)$/.test(L)) return { key: 'exp.start', score: 85 };
+      if (/^(to|end|end date|to date|till|relieving date|leaving date|end month|end year)$/.test(L)) return { key: 'exp.end', score: 85 };
+      if (/description|responsibilit|role summary|achievements|what did you do|job duties/.test(L) && d.kind === 'textarea') return { key: 'exp.description', score: 80 };
+    }
+    if (isEduContext(d) && !levelIn(d.label) && !levelIn(d.section) && !levelIn(d.legend)) {
+      if (/^(from|start|start date|start year|from year)$/.test(L)) return { key: 'edu.auto.startYear', score: 80 };
+      if (/^(to|end|end date|end year|to year|actual or expected|expected|graduation date|completion date)/.test(L)) return { key: 'edu.auto.year', score: 80 };
+      if (/^(overall )?(result|gpa|grade|score)/.test(L)) return { key: 'edu.auto.score', score: 80 };
+      if (/field of study|^major$|^discipline$/.test(L)) return { key: 'edu.auto.branch', score: 80 };
+    }
+    return null;
+  }
+
   function acTokens(ac) { return lower(ac).split(' ').filter(Boolean); }
 
   // Returns { key, score } or null.
   function classify(d) {
     if (d.kind === 'file' || d.kind === 'button') return null;
-    var L = norm(d.label), A = norm((d.name || '') + ' ' + (d.id || '')), P = norm(d.placeholder);
+    var L = norm(d.label), A = norm((d.name || '') + ' ' + (d.id || '') + ' ' + (d.attrs || '')), P = norm(d.placeholder);
     var Lraw = lower(d.label);
+    var ctxKey = contextKey(d, L);
+    if (ctxKey) return ctxKey;
     var all = L + ' | ' + A + ' | ' + P;
     var ac = acTokens(d.autocomplete);
     var best = null;
@@ -183,7 +216,7 @@
         if (r.strongLevel && !(lvl && lvl.strong)) continue;
         var level = lvl ? lvl.level : 'auto';
         if (r.eduLevels && level !== 'auto' && r.eduLevels.indexOf(level) === -1) continue;
-        if (key === 'edu.{lvl}.school' && level === 'auto' && /\bschool\b/.test(Lraw) && !/college|institut/.test(Lraw)) continue;
+        if (key === 'edu.{lvl}.school' && level === 'auto' && /\bschool\b/.test(Lraw) && !/college|institut|universit/.test(Lraw) && !isEduContext(d)) continue;
         key = key.replace('{lvl}', level);
         if (!lvl) score -= 5; // generic education fields rank below specific matches
         else if (!lvl.strong) score -= 10;
@@ -286,6 +319,63 @@
     return s;
   }
 
+  var DEGREE_SYN = {
+    pg: ["Master's Degree", 'Masters', 'Master', 'Post Graduate', 'Postgraduate', 'PG'],
+    ug: ["Bachelor's Degree", 'Bachelors', 'Bachelor', 'Graduate', 'Under Graduate', 'UG'],
+    diploma: ['Diploma'],
+    hsc: ['12th', 'Class XII', 'Higher Secondary', 'HSC', 'Intermediate', 'Senior Secondary', 'High School'],
+    ssc: ['10th', 'Class X', 'SSC', 'Secondary', 'Matriculation', 'High School']
+  };
+  // Education levels the user filled, highest first — entry #1 on a form gets the highest.
+  function filledLevels(p) {
+    return ['pg', 'ug', 'diploma', 'hsc', 'ssc'].filter(function (l) {
+      var e = (p.edu || {})[l] || {};
+      return filled(e.school) || filled(e.degree) || filled(e.year);
+    });
+  }
+  // Work history, current job first, then most recent; falls back to the career section.
+  function experienceEntries(p) {
+    var list = (p.experience || []).filter(function (e) { return e && (filled(e.company) || filled(e.title)); }).slice();
+    list.sort(function (a, b) { return (b.current ? 1 : 0) - (a.current ? 1 : 0) || String(b.start || '').localeCompare(String(a.start || '')); });
+    var c = p.career || {};
+    if (filled(c.currentCompany) && !list.some(function (e) { return lower(e.company) === lower(c.currentCompany); })) {
+      list.unshift({ company: c.currentCompany, title: c.currentTitle, location: c.currentCity || (p.address && p.address.current && p.address.current.city), current: true, start: '', end: '', description: '' });
+    }
+    return list;
+  }
+  // 'YYYY-MM' -> form format (month input, date input, MM/YYYY text...)
+  function formatMonth(ym, d) {
+    if (!filled(ym)) return '';
+    var mm = /^(\d{4})-(\d{2})/.exec(ym);
+    if (!mm) return String(ym);
+    if (d.inputType === 'month') return mm[1] + '-' + mm[2];
+    if (d.inputType === 'date') return mm[1] + '-' + mm[2] + '-01';
+    var hint = lower((d.placeholder || '') + ' ' + (d.label || ''));
+    if (/dd/.test(hint)) return formatDate(mm[1] + '-' + mm[2] + '-01', d);
+    if (/yyyy.?mm/.test(hint)) return mm[1] + '-' + mm[2];
+    return mm[2] + '/' + mm[1];
+  }
+
+  // Parse common date strings into parts.
+  function parseAnyDate(s) {
+    s = String(s || '').trim();
+    var m;
+    if ((m = /^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?/.exec(s))) return { y: +m[1], m: +m[2], d: m[3] ? +m[3] : null };
+    if ((m = /^(\d{1,2})[\/\-. ](\d{1,2})[\/\-. ](\d{4})$/.exec(s))) return { y: +m[3], m: +m[2], d: +m[1] };
+    if ((m = /^(\d{1,2})[\/\-. ](\d{4})$/.exec(s))) return { y: +m[2], m: +m[1], d: null };
+    if ((m = /^(\d{4})$/.exec(s))) return { y: +m[1], m: null, d: null };
+    return null;
+  }
+  // Candidate values for one part (day / month / year) of a split date field.
+  function datePartValues(value, part) {
+    var p = parseAnyDate(value);
+    if (!p) return [];
+    if (part === 'year') return p.y ? [String(p.y), String(p.y).slice(2)] : [];
+    if (part === 'month') return p.m ? [pad(p.m), String(p.m), MONTHS[p.m - 1], MONTHS[p.m - 1].slice(0, 3)] : [];
+    if (part === 'day') return p.d ? [pad(p.d), String(p.d)] : [];
+    return [];
+  }
+
   // Resolve value for a classified field. Returns { values: [candidates...], numeric?: {n, unit} } or null.
   function resolve(key, d, p, ctx) {
     ctx = ctx || {};
@@ -300,6 +390,20 @@
     var m;
 
     if (key === 'fullName') return out(RF.profile.fullName(p));
+    if (key === 'phoneType') return out(['Mobile', 'Mobile Phone', 'Cell', 'Personal']);
+    m = /^exp\.(\w+)$/.exec(key);
+    if (m) {
+      var entries = experienceEntries(p);
+      var en = entries[d.groupIndex || 0];
+      if (!en) return null;
+      var f = m[1];
+      if (f === 'current') return out(d.kind === 'checkbox' ? String(!!en.current) : en.current ? 'Yes' : 'No');
+      if (f === 'start' || f === 'end') {
+        if (f === 'end' && en.current) return opts ? out(['Present', 'Current', 'Till date', 'Now']) : null;
+        return out(formatMonth(en[f], d));
+      }
+      return out(en[f]);
+    }
     if (key === 'age') {
       var dob = parseISODate(get('personal.dob'));
       if (!dob) return null;
@@ -346,7 +450,11 @@
     m = /^edu\.(ssc|hsc|diploma|ug|pg|auto)\.(\w+)$/.exec(key);
     if (m) {
       var lv = m[1];
-      if (lv === 'auto') lv = filled(get('edu.pg.school')) || get('edu.highest') === 'Post-graduation' ? 'pg' : 'ug';
+      if (lv === 'auto') {
+        var lvls = filledLevels(p);
+        lv = lvls[d.groupIndex || 0];
+        if (!lv) return null;
+      }
       var e = get('edu.' + lv) || {};
       var attr = m[2];
       if (attr === 'score') {
@@ -363,7 +471,10 @@
         if (d.inputType === 'month') return out(y + '-06');
         return out(String(y), { n: parseInt(y, 10), unit: 'year' });
       }
-      if (attr === 'degree') return out(filled(e.degree) ? [e.degree, String(e.degree).replace(/\./g, ''), String(e.degree).replace(/\s*\/\s*.*/, '')] : []);
+      if (attr === 'degree') {
+        var syn = DEGREE_SYN[lv] || [];
+        return out(filled(e.degree) ? [e.degree, String(e.degree).replace(/\./g, ''), String(e.degree).replace(/\s*\/\s*.*/, '')].concat(syn) : syn);
+      }
       if (attr === 'board') return out(filled(e.board) ? [e.board, String(e.board).replace(/\s*board$/i, ''), /state/i.test(e.board) ? 'State Board' : e.board] : []);
       return out(e[attr]);
     }
@@ -596,6 +707,7 @@
   RF.matcher = {
     norm: norm, classify: classify, resolve: resolve, matchOption: matchOption, parseRange: parseRange,
     matchAnswer: matchAnswer, isSensitive: isSensitive, looksLikeQuestion: looksLikeQuestion,
-    detectLevel: detectLevel, formatDate: formatDate, hasYesNoOptions: hasYesNoOptions, RULES: RULES
+    detectLevel: detectLevel, formatDate: formatDate, hasYesNoOptions: hasYesNoOptions, RULES: RULES,
+    datePartValues: datePartValues, parseAnyDate: parseAnyDate, experienceEntries: experienceEntries, filledLevels: filledLevels
   };
 })(globalThis);

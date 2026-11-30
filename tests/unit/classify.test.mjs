@@ -74,3 +74,27 @@ test('sensitive fields are detected', () => {
   }
   assert.equal(RF.matcher.isSensitive(d('Company Name')), false);
 });
+
+// ---- context-dependent fields (work history / education blocks) ----
+const CTX_CASES = [
+  [d('Job Title', { section: 'Work Experience' }), 'exp.title'],
+  [d('Company', { section: 'Work Experience' }), 'exp.company'],
+  [d('From', { section: 'Work Experience', inputType: 'month', kind: 'date' }), 'exp.start'],
+  [d('To', { section: 'Employment History' }), 'exp.end'],
+  [d('I currently work here', { section: 'Work Experience', kind: 'checkbox' }), 'exp.current'],
+  [d('Role Description', { section: 'Work Experience', kind: 'textarea' }), 'exp.description'],
+  [d('School or University', { section: 'Education' }), 'edu.auto.school'],
+  [d('Field of Study', { section: 'Education' }), 'edu.auto.branch'],
+  [d('To', { section: 'Education' }), 'edu.auto.year'],
+  [d('Overall Result (GPA/CGPA)', { section: 'Education' }), 'edu.auto.score'],
+  [d('Phone Device Type', { kind: 'select', attrs: 'phone-device-type' }), 'phoneType'],
+  [d('Given Name', { attrs: 'legalNameSection_firstName' }), 'personal.firstName'],
+  [d('', { attrs: 'addressSection_city' }), 'address.current.city'],
+  [d('', { name: 'org' }), 'career.currentCompany'],
+  [d('Available from', { placeholder: 'DD/MM/YYYY' }), 'career.earliestJoin']
+];
+for (const [desc, want] of CTX_CASES) {
+  test(`context classify "${desc.label || desc.attrs || desc.name}" [${desc.section}] -> ${want}`, () => {
+    assert.equal(key(desc), want);
+  });
+}

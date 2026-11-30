@@ -35,6 +35,9 @@ const aiServer = http.createServer((req, res) => {
     if (req.url.endsWith('/messages')) return send(200, { content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '{"ok":true}' }], stop_reason: 'end_turn' });
     if (req.url.endsWith('/chat/completions')) {
       const user = json.messages.find((m) => m.role === 'user').content;
+      if (/resume text into JSON/.test(json.messages[0].content)) {
+        return send(200, { choices: [{ message: { content: JSON.stringify({ personal: { firstName: 'Priya', lastName: 'Raman' }, contact: { github: 'https://github.com/priyar' }, skills: { list: ['Kafka', 'Java'] }, experience: [{ company: 'Zoho', title: 'Intern', start: '2021-12', end: '2022-05', current: false }, { company: 'TCS', title: 'Trainee', start: '2020-06', end: '2020-12', current: false }] }) } }] });
+      }
       const qi = user.indexOf('Questions (JSON):\n');
       if (qi === -1) return send(200, { choices: [{ message: { content: '{"ok":true}' } }] });
       const qs = JSON.parse(user.slice(qi + 'Questions (JSON):\n'.length));
@@ -71,7 +74,10 @@ const PROFILE = {
   },
   skills: { list: ['Java', 'Spring Boot', 'SQL'], certifications: [] },
   other: { howHeard: 'LinkedIn', bondOk: 'Yes' },
-  experience: []
+  experience: [
+    { company: 'Infosys', title: 'Systems Engineer', location: 'Chennai', start: '2022-07', end: '', current: true, description: 'Built payment REST APIs in Spring Boot.' },
+    { company: 'Zoho', title: 'Software Intern', location: 'Chennai', start: '2021-12', end: '2022-05', current: false, description: 'Internship on the CRM team.' }
+  ]
 };
 const SETTINGS = {
   ai: { provider: 'custom', keys: {}, models: { custom: 'mock-a' }, baseUrls: { custom: `http://127.0.0.1:${pC}/v1` } },
@@ -144,7 +150,7 @@ await check('AI only received leftover questions', async () => {
 await check('saved answers: save from panel, reuse on next form', async () => {
   await classic.fill('#why', 'I ship reliable backend services and learn fast.');
   await classic.evaluate(() => {
-    const btn = [...document.querySelector('#resumeflow-ui-host').shadowRoot.querySelectorAll('button')].find((b) => b.textContent === 'Save my answers');
+    const btn = [...document.querySelector('#resumeflow-ui-host').shadowRoot.querySelectorAll('button')].find((b) => b.textContent === 'Save answers');
     btn.click();
   });
   await classic.waitForTimeout(400);
@@ -213,6 +219,64 @@ await check('ats: multi-step — step 2 filled on "Fill again", step 1 untouched
   assert.ok(s.filled >= 2, JSON.stringify(s));
 });
 
+// ---------- Workday-style form ----------
+const wd = await context.newPage();
+await wd.goto(`http://localhost:${pA}/workday.html`);
+let wdStats;
+await check('workday: fill runs', async () => { wdStats = await fillPage(wd); assert.ok(wdStats.filled >= 14, JSON.stringify(wdStats)); });
+await check('workday: automation-id name fields', async () => {
+  assert.equal(await v(wd, '#legalNameSection_firstName'), 'Priya');
+  assert.equal(await v(wd, '#legalNameSection_lastName'), 'Raman');
+  assert.equal(await v(wd, '#ptype'), 'Mobile');
+});
+await check('workday: split date of birth (day / month / year selects)', async () => {
+  assert.equal(await v(wd, '[name=dob_day]'), '7');
+  assert.equal(await v(wd, '[name=dob_month]'), 'April');
+  assert.equal(await v(wd, '[name=dob_year]'), '1999');
+});
+await check('workday: read-only date picker filled', async () => assert.match(await v(wd, '#avail'), /^\d{2}\/\d{2}\/\d{4}$/));
+await check('workday: "Add Another" clicked, both jobs filled in order', async () => {
+  assert.equal(await wd.$$eval('#work .block', (b) => b.length), 2);
+  assert.equal(await v(wd, '[name=wt1]'), 'Systems Engineer'); assert.equal(await v(wd, '[name=wc1]'), 'Infosys');
+  assert.equal(await v(wd, '[name=wf1]'), '2022-07'); assert.equal(await wd.$eval('[name=wcur1]', (e) => e.checked), true);
+  assert.match(await v(wd, '[name=wd1]'), /payment REST APIs/);
+  assert.equal(await v(wd, '[name=wt2]'), 'Software Intern'); assert.equal(await v(wd, '[name=wc2]'), 'Zoho');
+  assert.equal(await v(wd, '[name=wf2]'), '2021-12'); assert.equal(await wd.$eval('[name=wcur2]', (e) => e.checked), false);
+});
+await check('workday: education block (school / degree / field / year)', async () => {
+  assert.equal(await v(wd, '#sch'), 'PSG College of Technology');
+  assert.equal(await v(wd, '#deg'), "Bachelor's Degree");
+  assert.equal(await v(wd, '#fos'), 'Computer Science');
+  assert.equal(await v(wd, '#eto'), '2022');
+});
+await check('workday: next step fills by itself (no button press)', async () => {
+  const before = aiLog.length;
+  await wd.click('#next');
+  await wd.waitForFunction(() => document.querySelector('#ctc') && document.querySelector('#ctc').value === '9', null, { timeout: 8000 });
+  assert.equal(await v(wd, '#np'), '30 days');
+  await wd.waitForFunction(() => document.querySelector('#whyg').value.length > 10, null, { timeout: 8000 });
+  const call = aiLog.slice(before).find((c) => c.url.endsWith('/chat/completions'));
+  assert.ok(call, 'AI called for the open question');
+  assert.match(call.body.messages[1].content, /payment APIs in Java/, 'job description sent as context');
+  assert.match(call.body.messages[1].content, /Company: Globex/);
+});
+await check('workday: report this form saves labels only', async () => {
+  await wd.evaluate(() => [...document.querySelector('#resumeflow-ui-host').shadowRoot.querySelectorAll('button')].find((b) => b.textContent === 'Report form').click());
+  await wd.waitForTimeout(500);
+  const reps = await sw.evaluate(async () => (await chrome.storage.local.get('reports')).reports);
+  assert.equal(reps.length, 1);
+  const json = JSON.stringify(reps[0]);
+  for (const secret of ['Priya', 'Raman', 'Infosys', '9876543210']) assert.ok(!json.includes(secret), 'leaked ' + secret);
+  assert.ok(reps[0].fields.length >= 3);
+});
+await check('applications are tracked', async () => {
+  const appsNow = await sw.evaluate(async () => (await chrome.storage.local.get('applications')).applications);
+  const g = appsNow.find((a) => a.company === 'Globex');
+  assert.ok(g, JSON.stringify(appsNow.map((a) => a.company)));
+  assert.equal(g.role, 'Senior Backend Engineer');
+  assert.ok(appsNow.length >= 3, 'count ' + appsNow.length);
+});
+
 // ---------- providers through the background ----------
 await check('provider: Anthropic request shape', async () => {
   const r = await sw.evaluate(async (base) => RF.providers.test(RF.providers.resolve({ provider: 'anthropic', keys: { anthropic: 'sk-test' }, models: {}, baseUrls: { anthropic: base } })), `http://127.0.0.1:${pC}/v1`);
@@ -271,27 +335,98 @@ await check('options: conditional permanent-address fields', async () => {
   await opt.selectOption('#f_address_permanentSame', 'No');
   assert.equal(await opt.isVisible('#f_address_permanent_line1'), true);
 });
+function makePdf(lines) {
+  const content = 'BT /F1 11 Tf 50 790 Td 15 TL ' + lines.map((l) => '(' + l.replace(/[()\\]/g, '\\$&') + ') Tj T*').join(' ') + ' ET';
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', `<< /Length ${content.length} >>\nstream\n${content}\nendstream`];
+  let pdf = '%PDF-1.4\n'; const offs = [];
+  objs.forEach((o, i) => { offs.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+  return Buffer.from(pdf, 'latin1');
+}
+const PDF = makePdf(['PRIYA RAMAN', 'Backend Developer | Chennai 600020', 'priya@example.com | +91 98765 43210 | github.com/priyar',
+  'SUMMARY', 'Backend engineer with 2.5 years building payment APIs in Java and Spring Boot.', 'EDUCATION', 'B.E in Computer Science, PSG College of Technology 2018 - 2022',
+  'CGPA: 8.4', 'SKILLS', 'Java, Spring Boot, SQL, Kafka, Docker']);
+await check('options: upload resume + quick import (offline) adds GitHub and skills', async () => {
+  await opt.selectOption('#ai-provider', 'none');
+  await opt.setInputFiles('#resume-input', { name: 'Priya_Resume.pdf', mimeType: 'application/pdf', buffer: PDF });
+  await opt.waitForFunction(() => !document.querySelector('#resume-actions').hidden);
+  await opt.click('#import-quick');
+  await opt.waitForSelector('#import-dialog[open]', { timeout: 15000 });
+  const rows = await opt.$$eval('#import-list .imp', (r) => r.map((x) => x.textContent));
+  assert.ok(rows.some((t) => /GitHub/.test(t)), rows.join(' / '));
+  await opt.click('#import-apply');
+  await opt.waitForTimeout(700);
+  const p = await sw.evaluate(async () => (await chrome.storage.local.get('profile')).profile);
+  assert.equal(p.contact.github, 'https://github.com/priyar');
+  assert.ok(p.skills.list.includes('Kafka') && p.skills.list.includes('Docker'), p.skills.list.join(','));
+  assert.equal(p.personal.firstName, 'Priya'); // already filled: left as is
+});
+await check('options: AI resume import adds work history (custom server)', async () => {
+  await opt.selectOption('#ai-provider', 'custom');
+  await opt.waitForFunction(() => !document.querySelector('#import-ai').disabled);
+  await opt.click('#import-ai');
+  await opt.waitForSelector('#import-dialog[open]', { timeout: 15000 });
+  const rows = await opt.$$eval('#import-list .imp', (r) => r.map((x) => x.textContent));
+  assert.ok(rows.some((t) => /Work history.*Trainee at TCS/.test(t)), rows.join(' / '));
+  assert.ok(!rows.some((t) => /Intern at Zoho/.test(t)), 'duplicate job offered');
+  await opt.click('#import-apply');
+  await opt.waitForTimeout(700);
+  const p = await sw.evaluate(async () => (await chrome.storage.local.get('profile')).profile);
+  assert.deepEqual(p.experience.map((e) => e.company), ['Infosys', 'Zoho', 'TCS']);
+});
+await check('options: applications list shows tracked forms', async () => {
+  await opt.reload();
+  await opt.waitForSelector('#apps-list table');
+  assert.ok((await opt.$$eval('#apps-list tbody tr', (r) => r.length)) >= 3);
+  await opt.selectOption('#apps-list tbody tr:first-child select', 'Interview');
+  await opt.waitForTimeout(600);
+  const a = await sw.evaluate(async () => (await chrome.storage.local.get('applications')).applications);
+  assert.equal(a[0].status, 'Interview');
+});
+await check('theme: dark mode applies to settings, popup and on-page panel', async () => {
+  await opt.click('[data-theme-choice="dark"]');
+  assert.equal(await opt.evaluate(() => document.documentElement.getAttribute('data-theme')), 'dark');
+  const bg = await opt.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  assert.equal(bg, 'rgb(14, 18, 26)');
+  const s = await sw.evaluate(async () => (await chrome.storage.local.get('settings3')).settings3);
+  assert.equal(s.ui.theme, 'dark');
+});
 const pop = await context.newPage();
 await pop.goto(`chrome-extension://${extId}/popup/popup.html`);
 await check('popup: shows profile + AI status', async () => {
   await pop.waitForFunction(() => document.querySelector('#name').textContent !== 'No profile yet');
   assert.equal(await pop.textContent('#name'), 'Priya S Raman');
-  assert.match(await pop.textContent('#ai-status'), /Ollama/);
+  assert.match(await pop.textContent('#ai-status'), /Custom/);
   assert.equal(await pop.$$eval('header.top', (h) => h.length), 1);
   assert.equal(await pop.$$eval('#fill', (h) => h.length), 1);
 });
+await check('popup: follows dark theme', async () => assert.equal(await pop.evaluate(() => document.documentElement.getAttribute('data-theme')), 'dark'));
 await check('no uncaught page errors', async () => assert.deepEqual(pageErrors, []));
 
-// screenshots for manual review
-await classic.reload();
-await opt.selectOption('#ai-provider', 'custom');
-await fillPage(classic);
-await classic.screenshot({ path: join(root, 'test-results', 'classic.png'), fullPage: false });
-await opt.screenshot({ path: join(root, 'test-results', 'options.png') });
-await pop.setViewportSize({ width: 384, height: 600 });
-await pop.reload();
-await pop.waitForFunction(() => document.querySelector('#name').textContent !== 'No profile yet');
-await pop.screenshot({ path: join(root, 'test-results', 'popup.png') });
+// screenshots for manual review, in both themes
+const shots = join(root, 'test-results');
+await opt.setViewportSize({ width: 1280, height: 860 });
+await pop.setViewportSize({ width: 360, height: 560 });
+for (const theme of ['light', 'dark']) {
+  await opt.click(`[data-theme-choice="${theme}"]`);
+  await opt.evaluate(() => window.scrollTo(0, 0));
+  await opt.waitForTimeout(300);
+  await opt.screenshot({ path: join(shots, `options-${theme}.png`) });
+  await opt.evaluate(() => document.querySelector('#ai').scrollIntoView());
+  await opt.screenshot({ path: join(shots, `options-ai-${theme}.png`) });
+  await opt.evaluate(() => document.querySelector('#applications').scrollIntoView());
+  await opt.screenshot({ path: join(shots, `options-apps-${theme}.png`) });
+  await pop.reload();
+  await pop.waitForFunction(() => document.querySelector('#name').textContent !== 'No profile yet');
+  await pop.screenshot({ path: join(shots, `popup-${theme}.png`) });
+  await classic.reload();
+  await fillPage(classic);
+  await classic.waitForTimeout(500);
+  await classic.screenshot({ path: join(shots, `panel-${theme}.png`) });
+}
 
 await context.close();
 rmSync(userDir, { recursive: true, force: true });

@@ -1,12 +1,31 @@
-# ResumeFlow — job application autofill for India
+# ResumeFlow: job application autofill for India
 
-Fill once, apply everywhere. ResumeFlow is a Chrome + Firefox extension that fills job application forms from a profile you keep in its settings page: Naukri, LinkedIn, Workday, Greenhouse, Lever, campus portals and company career sites.
+Fill once, apply everywhere. ResumeFlow is a Chrome and Firefox extension that fills job application forms from a profile you keep in its settings page. It works on Naukri-style portals, Workday, Greenhouse, Lever, Darwinbox/Keka-style Angular forms, campus portals and company career pages.
 
-- **Works without AI.** Names, contact, address, 10th/12th/graduation marks, CTC, notice period, experience, skills and common screening questions are matched by rules. No API key needed.
-- **AI only for the leftovers.** Open-ended questions ("Why do you want to join us?") go to the AI provider you choose, in one request per form. Options: Groq, OpenAI, Anthropic (Claude), OpenRouter, Gemini, or a model running on your own laptop (Ollama / LM Studio / any OpenAI-compatible server).
-- **Learns your answers.** Type an answer once, press ☆ or *Save my answers*, and similar questions on other sites are filled from it.
-- **You stay in control.** It never overwrites what is already filled, never touches passwords / OTP / Aadhaar / PAN / bank fields, highlights every change, and has per-field and *Undo all*.
-- **Private.** Everything is stored only in your browser. Category, PwD, date of birth, parents' names, address, phone and email are never sent to AI.
+- **Set up in a minute.** Drop in your resume PDF. ResumeFlow reads it, either on your computer or with AI, and fills your profile. It also attaches the PDF to every "upload resume" field.
+- **Works without AI.** Rules fill most fields:
+  - name, contact and address
+  - Class 10, Class 12, UG and PG marks
+  - CTC and its ranges, notice period and experience
+  - skills and the usual screening questions
+
+  Values are formatted the way each form expects (DD/MM/YYYY or a date picker, ₹ or LPA, +91 or 10 digits, "6–10 Lakhs" dropdowns).
+- **Handles real-world forms:**
+  - several work-history and education blocks; it presses "Add another" for extra jobs
+  - Day/Month/Year date boxes and read-only date pickers
+  - custom dropdowns, iframes and shadow DOM
+  - React, Angular and Vue forms
+  - multi-step forms: new steps fill automatically
+- **AI only for leftovers.** Open questions ("Why do you want to join us?") go to the provider you choose, together with the job description from the page, in one request per form. Supported: Groq, OpenAI, Anthropic (Claude), OpenRouter, Gemini, or a model on your own laptop (Ollama, LM Studio, any OpenAI-compatible server).
+- **Learns your answers.** Answer a question once and press **Save answers**. Similar questions on other sites get that answer from then on.
+- **Tracks your applications.** Every form you fill is logged with company, role and date. Set the status (Applied, Interview, Offer…) and export to CSV.
+- **You stay in control:**
+  - it never overwrites what's already filled
+  - it never touches password, OTP, Aadhaar, PAN or bank fields
+  - it never clicks Submit
+  - it highlights every change and offers undo
+- **Light, dark or system theme**, across the popup, settings and the on-page panel.
+- **Private.** Everything is stored only in your browser. Category, PwD status, date of birth, parents' names, address, phone and email are never sent with form questions.
 
 ## Install (load unpacked)
 
@@ -14,83 +33,84 @@ Fill once, apply everywhere. ResumeFlow is a Chrome + Firefox extension that fil
 npm run build
 ```
 
-This creates `dist/chrome` and `dist/firefox` (Node 18+, no other dependencies).
+This creates `dist/chrome` and `dist/firefox`. It needs Node 18+ and has no runtime dependencies.
 
 **Chrome / Edge / Brave:** open `chrome://extensions`, turn on *Developer mode*, click *Load unpacked* and choose `dist/chrome`.
 
-**Firefox (140+):** open `about:debugging#/runtime/this-firefox`, click *Load Temporary Add-on…* and pick `dist/firefox/manifest.json`. Temporary add-ons are removed when Firefox restarts. For a permanent install, sign the zip from `npm run package` on addons.mozilla.org (it can be unlisted and private).
+**Firefox 140+:** open `about:debugging#/runtime/this-firefox`, click *Load Temporary Add-on…* and pick `dist/firefox/manifest.json`. Temporary add-ons are removed when Firefox restarts. For a permanent install, sign the zip from `npm run package` at addons.mozilla.org; it can be unlisted and private. Firefox asks for your OK before any profile data goes to an online AI provider.
 
-The settings page opens automatically after install. If you used ResumeFlow v2, your data and Groq key are migrated automatically.
+The settings page opens after install with a four-step checklist. Data from ResumeFlow v2, including a Groq key, is migrated automatically.
 
 ## Use
 
-1. **Settings → fill your profile.** The bar at the top shows how complete it is; fields marked • are asked by most companies. Upload your resume PDF so upload fields get it automatically.
-2. **Open a job application** and click the ResumeFlow icon → **Autofill this page**, or press **Alt+Shift+F**.
-3. **Review the panel** (bottom right). It shows:
-   - **Needs you:** questions it couldn't answer. Click one to jump to it.
-   - **Filled:** every value it set and where the value came from (profile / saved answer / AI). ↺ undoes a single field.
-4. **Multi-step forms:** after you click *Next* on the site, press **Fill again** in the panel (or the shortcut).
-5. **Save my answers** stores what you typed for leftover questions, so you never type them again.
+1. **Settings:** add your resume, check the profile (fields marked *asked often* matter most), and optionally choose an AI helper.
+2. **Open a job application** and click the ResumeFlow button → **Autofill this page**, or press **Alt+Shift+F**.
+3. **Review the panel** (bottom right):
+   - **Needs you** lists questions it couldn't answer. Click one to jump to it.
+   - **Filled** shows each value and where it came from. ↺ undoes one field; **Undo all** undoes everything.
+4. Press **Next** on the site and the new step fills by itself. **Fill again** is there if you need it.
+5. **Save answers** remembers what you typed. **Report form** saves the form's field labels (never your answers) when something wasn't filled well. Find and export reports in Settings → Form reports.
 
-Colour key on the page: green = from your profile, cyan = saved answer, violet = AI, amber = needs you.
+Highlight colours: green = your profile, teal = saved answer, violet = AI, amber = needs you.
 
-## AI providers
+## AI helpers
 
-All optional. Choose one in **Settings → AI provider**, then click **Test connection**.
+All optional. Pick one in **Settings → AI helper**, then press **Test connection**. **Load models** lists what your key or local server offers, so a retired default model never blocks you.
 
 | Provider | Key | Notes |
 |---|---|---|
-| Off | — | Rules + saved answers only |
-| Groq | [console.groq.com/keys](https://console.groq.com/keys) | Free tier, very fast |
+| Groq | [console.groq.com/keys](https://console.groq.com/keys) | Free tier, fast |
 | OpenAI | [platform.openai.com](https://platform.openai.com/api-keys) | |
 | Anthropic (Claude) | [console.anthropic.com](https://console.anthropic.com/settings/keys) | Default `claude-opus-5-5`; `claude-haiku-5-5` is much cheaper |
 | OpenRouter | [openrouter.ai/keys](https://openrouter.ai/keys) | Many models, one key |
 | Google Gemini | [aistudio.google.com](https://aistudio.google.com/apikey) | |
-| Ollama / LM Studio | none | Runs on your laptop, see [docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md) |
-| Custom | optional | Any OpenAI-compatible `/v1` server (llama.cpp, vLLM, Jan, LocalAI…) |
-
-**Load models** lists the models your key or local server offers, so you are not stuck if a default model is retired.
+| Ollama / LM Studio | none | On your laptop; see [docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md) |
+| Custom | optional | Any OpenAI-compatible `/v1` server |
 
 ## How filling works
 
 ```
-scan page (incl. iframes + shadow DOM)
-  → rules: label / name / autocomplete / section heading → profile value, formatted for the field
-       (dd/mm/yyyy vs date input, ₹ vs LPA vs monthly, 10-digit vs +91, CTC & notice-period ranges, 10th/12th/UG/PG context…)
-  → saved answers (similar question text)
-  → AI, one batched request, only for real questions still open
-  → anything left is listed under "Needs you"
+scan page, iframes and shadow DOM
+  → rules: label / name / framework attributes / autocomplete / section heading → profile value, formatted for the field
+           repeated blocks numbered in page order (job 1, job 2…; highest degree first)
+  → saved answers for similar question text
+  → AI, one batched request with the job description, only for real questions still open
+  → anything left goes to "Needs you"
+  → more jobs/degrees than blocks? press "Add another" and repeat
+  → watch the page: new steps of the same form are filled as they appear
 ```
-
-Values are set the way a person typing would set them (native setters + input/change/blur events), so React, Angular and Vue forms keep them. Custom dropdowns (react-select, Workday-style buttons, ARIA comboboxes) are opened, searched and clicked like a user would.
 
 ## Develop
 
 ```
 src/
-  common/    api.js (browser shim) · profile.js (schema, storage, migration) · providers.js (AI) · ui.css
-  content/   matcher.js (pure matching logic) · dom.js (scan + fill) · panel.js (on-page UI) · main.js (pipeline)
-  background/background.js   injection into all frames, AI calls, keyboard shortcut
-  popup/  options/
-scripts/build.mjs           writes dist/chrome (MV3 service worker) and dist/firefox (MV3 event page)
-tests/unit/                 node --test, no browser needed
-tests/e2e/run.mjs           loads dist/chrome in Playwright Chromium and fills tests/fixtures/*.html
+  common/   api.js · profile.js (schema, storage, migration, theme) · providers.js (AI) · resume-parse.js (offline reader)
+            theme.js · theme-boot.js · ui.css (design tokens)
+  content/  matcher.js (pure matching logic) · dom.js (scan + fill) · panel.js (on-page UI) · main.js (pipeline)
+  background/background.js   injection, AI calls, resume parsing, application log, form reports, shortcut
+  popup/ · options/ · vendor/ (PDF.js, Apache-2.0) · fonts/ (Anek Latin by Ek Type, OFL)
+scripts/build.mjs           dist/chrome (MV3 service worker) and dist/firefox (MV3 event page)
+tests/unit/                 node --test, no browser
+tests/e2e/run.mjs           real extension in Playwright Chromium against tests/fixtures/*.html
+tests/e2e/firefox.mjs       real extension in Firefox through WebDriver BiDi
 ```
 
 ```bash
-npm test             # unit tests (matcher, formatting, migration, AI JSON parsing)
-npm run test:e2e     # real extension in Chromium (one-time: npm i && npx playwright install chromium)
-npm run package      # dist/resumeflow-{chrome,firefox}-<version>.zip
+npm test                         # unit tests
+npm run test:e2e                 # Chromium (one-time: npm i && npx playwright install chromium)
+npx @puppeteer/browsers install firefox@stable
+FIREFOX_BIN=/path/to/firefox npm run test:firefox
+npm run package                  # dist/resumeflow-{chrome,firefox}-<version>.zip
 ```
 
-To teach ResumeFlow a new kind of field, add a rule to `RULES` in `src/content/matcher.js` (and a value in `resolve()` if it needs formatting), plus a test case in `tests/unit/classify.test.mjs`. The profile form is generated from `SECTIONS` in `src/common/profile.js`, so new profile fields only need to be added there.
+To teach ResumeFlow a new kind of field, add a rule to `RULES` in `src/content/matcher.js` (and to `resolve()` if it needs formatting), then add a case to `tests/unit/classify.test.mjs`. Field reports exported from Settings → Form reports are the easiest way to find what's missing. New profile fields only need adding to `SECTIONS` in `src/common/profile.js`, because the settings form is generated from it.
 
 ## Limits
 
-- CAPTCHAs, logins, OTPs and declarations are always left to you.
-- Sites that build forms from canvas or unusual widgets may need a few manual fields. They show up under *Needs you*, and saved answers cover them next time.
-- Always review before submitting. ResumeFlow never clicks *Submit*.
+- CAPTCHAs, logins, OTPs and declarations are always left to you, and ResumeFlow never submits.
+- Very unusual widgets (canvas-drawn forms, image pickers) end up under *Needs you*. Saved answers cover them the next time.
+- Only PDFs can be read for profile import. Scanned (image-only) PDFs have no text to read.
 
 ## License
 
-MIT
+MIT. Bundled: PDF.js (Apache-2.0), Anek Latin font (SIL OFL 1.1).

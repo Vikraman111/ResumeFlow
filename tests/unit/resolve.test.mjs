@@ -112,3 +112,38 @@ test('parseRange', () => {
   assert.deepEqual(M.parseRange('3-6 Lakhs', 'lakhs'), [3, 6]);
   assert.deepEqual(M.parseRange('1-3 years', 'years'), [1, 3]);
 });
+
+test('work history entries map to repeated blocks', () => {
+  const p = profile();
+  p.experience = [
+    { company: 'Zoho', title: 'Intern', start: '2021-12', end: '2022-05', current: false, description: 'Internship' },
+    { company: 'Infosys', title: 'Systems Engineer', start: '2022-07', current: true, description: 'Built APIs' }
+  ];
+  assert.equal(val('exp.company', d('Company', { groupIndex: 0 }), {}, p), 'Infosys'); // current job first
+  assert.equal(val('exp.company', d('Company', { groupIndex: 1 }), {}, p), 'Zoho');
+  assert.equal(val('exp.start', d('From', { groupIndex: 1, inputType: 'month' }), {}, p), '2021-12');
+  assert.equal(val('exp.start', d('From', { groupIndex: 1 }), {}, p), '12/2021');
+  assert.equal(val('exp.end', d('To', { groupIndex: 0 }), {}, p), null); // current job has no end date
+  assert.equal(val('exp.current', d('I currently work here', { groupIndex: 0, kind: 'checkbox' }), {}, p), 'true');
+  assert.equal(val('exp.company', d('Company', { groupIndex: 2 }), {}, p), null);
+  const onlyCareer = profile(); // no experience list -> falls back to current company
+  assert.equal(val('exp.company', d('Company', { groupIndex: 0 }), {}, onlyCareer), 'Infosys');
+});
+
+test('education blocks follow highest-first order', () => {
+  assert.deepEqual(M.filledLevels(P), ['ug', 'hsc', 'ssc']);
+  assert.equal(val('edu.auto.school', d('School', { groupIndex: 0 })), 'PSG College of Technology');
+  assert.equal(val('edu.auto.year', d('To', { groupIndex: 1 })), '2018');
+  assert.equal(val('edu.ug.degree', d('Degree', { kind: 'select', options: opts('High School / Secondary', "Bachelor's Degree", "Master's Degree") })), "Bachelor's Degree");
+});
+
+test('split date parts', () => {
+  assert.deepEqual(M.datePartValues('07/04/1999', 'day'), ['07', '7']);
+  assert.deepEqual(M.datePartValues('1999-04-07', 'month'), ['04', '4', 'April', 'Apr']);
+  assert.deepEqual(M.datePartValues('2022-07', 'year'), ['2022', '22']);
+  assert.deepEqual(M.datePartValues('2022', 'month'), []);
+});
+
+test('phone device type', () => {
+  assert.equal(val('phoneType', d('Phone Device Type', { kind: 'select', options: opts('Landline', 'Mobile') })), 'Mobile');
+});
