@@ -1,0 +1,75 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Senior Backend Engineer - Globex Careers</title>
+<meta property="og:site_name" content="Globex">
+<style>
+body{font-family:sans-serif;max-width:820px;margin:20px auto}.fld{margin:10px 0}.fld>label,.lbl{display:block;font-weight:600;margin-bottom:3px}
+input,select,textarea{padding:6px}input[type=text],textarea{width:100%}.block{border:1px solid #ccc;padding:10px;margin:8px 0}
+.datewrap{display:flex;gap:6px}.picker{width:200px}.step{display:none}.step.on{display:block}
+</style></head>
+<body>
+<h1>Senior Backend Engineer</h1>
+<div class="job-description">
+  <h2>About the role</h2>
+  <p>Globex is hiring a backend engineer to build payment APIs in Java and Spring Boot for millions of users across India.</p>
+  <h3>Responsibilities</h3><p>Design services, own reliability, mentor juniors, work with product teams on new features every quarter.</p>
+  <h3>Requirements</h3><p>2+ years of experience with Java, SQL and distributed systems. Experience with Kafka is a plus. Strong problem solving skills.</p>
+</div>
+
+<div class="step on" id="s1">
+  <h2>My Information</h2>
+  <div class="fld"><label for="legalNameSection_firstName">Given Name</label><input type="text" id="legalNameSection_firstName" data-automation-id="legalNameSection_firstName"></div>
+  <div class="fld"><label for="legalNameSection_lastName">Family Name</label><input type="text" id="legalNameSection_lastName" data-automation-id="legalNameSection_lastName"></div>
+  <div class="fld"><label for="ptype">Phone Device Type</label><select id="ptype" data-automation-id="phone-device-type"><option value="">Select</option><option>Landline</option><option>Mobile</option></select></div>
+  <div class="fld">
+    <span class="lbl" id="dob-l">Date of Birth</span>
+    <div class="datewrap" role="group" aria-labelledby="dob-l">
+      <select aria-label="Day" name="dob_day"><option value="">DD</option></select>
+      <select aria-label="Month" name="dob_month"><option value="">MM</option><option>January</option><option>February</option><option>March</option><option>April</option><option>May</option><option>June</option><option>July</option><option>August</option><option>September</option><option>October</option><option>November</option><option>December</option></select>
+      <select aria-label="Year" name="dob_year"><option value="">YYYY</option></select>
+    </div>
+  </div>
+  <div class="fld"><label for="avail">Available from</label><input type="text" id="avail" class="picker hasDatepicker" readonly placeholder="DD/MM/YYYY"></div>
+
+  <h2>Work Experience</h2>
+  <div id="work">
+    <div class="block">
+      <div class="fld"><label>Job Title<input type="text" name="wt1"></label></div>
+      <div class="fld"><label>Company<input type="text" name="wc1"></label></div>
+      <div class="fld"><label>From<input type="month" name="wf1"></label></div>
+      <div class="fld"><label><input type="checkbox" name="wcur1"> I currently work here</label></div>
+      <div class="fld"><label>Role Description<textarea name="wd1"></textarea></label></div>
+    </div>
+  </div>
+  <button type="button" id="addwork" aria-label="Add Another Work Experience">Add Another</button>
+
+  <h2>Education</h2>
+  <div class="block">
+    <div class="fld"><label for="sch">School or University</label><input type="text" id="sch"></div>
+    <div class="fld"><label for="deg">Degree</label><select id="deg"><option value="">Select</option><option>High School / Secondary</option><option>Bachelor's Degree</option><option>Master's Degree</option></select></div>
+    <div class="fld"><label for="fos">Field of Study</label><input type="text" id="fos"></div>
+    <div class="fld"><label for="eto">To</label><input type="text" id="eto" placeholder="YYYY" maxlength="4"></div>
+  </div>
+  <button type="button" id="next">Save and Continue</button>
+</div>
+
+<div class="step" id="s2">
+  <h2>Application Questions</h2>
+  <div class="fld"><label for="ctc">What is your expected CTC (in LPA)?</label><input type="text" id="ctc"></div>
+  <div class="fld"><label for="np">Notice period</label><select id="np"><option value="">Select</option><option>Immediate</option><option>30 days</option><option>60 days</option><option>90 days</option></select></div>
+  <div class="fld"><label for="whyg">Why do you want to join Globex?</label><textarea id="whyg"></textarea></div>
+</div>
+
+<script>
+const day = document.querySelector('[name=dob_day]'), yr = document.querySelector('[name=dob_year]');
+for (let d = 1; d <= 31; d++) day.add(new Option(String(d)));
+for (let y = 2008; y >= 1970; y--) yr.add(new Option(String(y)));
+let n = 1;
+document.getElementById('addwork').addEventListener('click', () => {
+  n++;
+  const b = document.querySelector('#work .block').cloneNode(true);
+  b.querySelectorAll('input,textarea').forEach((e) => { e.name = e.name.replace(/\d+$/, n); if (e.type === 'checkbox') e.checked = false; else e.value = ''; });
+  setTimeout(() => document.getElementById('work').appendChild(b), 200);
+});
+document.getElementById('next').addEventListener('click', () => { document.getElementById('s1').classList.remove('on'); setTimeout(() => document.getElementById('s2').classList.add('on'), 300); });
+</script>
+</body></html>

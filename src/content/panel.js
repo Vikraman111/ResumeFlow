@@ -3,54 +3,64 @@
   'use strict';
   var RF = g.RF = g.RF || {};
 
+  var LIGHT = '--bg:#ffffff;--fg:#18202d;--fg2:#3b4555;--muted:#5d6879;--line:#dfe3ea;--soft:#f3f5f8;--accent:#2540c9;--accent-fg:#fff;--accent-soft:#e8ecfb;--leaf:#16794c;--marigold:#b86e00;--marigold-soft:#fdf2e0;--violet:#6a47d4;--teal:#0b7783;--shadow:0 18px 50px -12px rgba(24,32,45,.32),0 2px 6px rgba(24,32,45,.08);';
+  var DARK = '--bg:#151a24;--fg:#e9edf4;--fg2:#c3cad6;--muted:#96a1b2;--line:#283041;--soft:#1d2330;--accent:#8099ff;--accent-fg:#0b1030;--accent-soft:#1b2448;--leaf:#45c98c;--marigold:#f0a63a;--marigold-soft:#2d2212;--violet:#a990ff;--teal:#43c4cf;--shadow:0 18px 50px -12px rgba(0,0,0,.75),0 2px 6px rgba(0,0,0,.4);';
+
   var CSS = [
     ':host{all:initial}',
-    '*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",sans-serif}',
-    '.wrap{--bg:#ffffff;--fg:#111827;--muted:#6b7280;--line:#e5e7eb;--soft:#f3f4f6;--accent:#4f46e5;--accent-fg:#fff;--green:#16a34a;--amber:#d97706;--violet:#7c3aed;--cyan:#0891b2;--shadow:0 12px 40px rgba(0,0,0,.18)}',
-    '@media (prefers-color-scheme: dark){.wrap{--bg:#17181c;--fg:#f3f4f6;--muted:#9ca3af;--line:#2d2f36;--soft:#22242a;--accent:#818cf8;--accent-fg:#0b0b10;--shadow:0 12px 40px rgba(0,0,0,.55)}}',
-    '.toast{position:fixed;left:50%;top:16px;transform:translateX(-50%) translateY(-8px);opacity:0;transition:all .2s;background:var(--bg);color:var(--fg);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:10px;padding:10px 14px;font-size:13px;max-width:min(520px,calc(100vw - 32px));z-index:2147483647;display:flex;gap:8px;align-items:center;pointer-events:none}',
-    '.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}',
-    '.toast .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}',
-    '.toast.error .dot{background:#dc2626}.toast.success .dot{background:var(--green)}.toast.warn .dot{background:var(--amber)}',
-    '.panel{position:fixed;right:16px;bottom:16px;width:min(380px,calc(100vw - 32px));max-height:min(70vh,620px);display:flex;flex-direction:column;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);z-index:2147483646;font-size:13px;overflow:hidden}',
+    '*{box-sizing:border-box;font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",Roboto,"Noto Sans",sans-serif}',
+    '.wrap{' + LIGHT + '}',
+    '@media (prefers-color-scheme: dark){:host(:not([data-theme="light"])) .wrap{' + DARK + '}}',
+    ':host([data-theme="dark"]) .wrap{' + DARK + '}',
+    'button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}',
+    '.toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-8px);opacity:0;transition:opacity .18s,transform .18s;background:var(--fg);color:var(--bg);border-radius:99px;padding:9px 16px;font-size:13px;line-height:1.4;max-width:min(560px,calc(100vw - 32px));z-index:2147483647;pointer-events:none;box-shadow:var(--shadow)}',
+    '.toast.show{opacity:1;transform:translate(-50%,0)}',
+    '.toast.error{background:#b9312b;color:#fff}.toast.warn{background:var(--marigold);color:#1a1205}',
+    '.panel{position:fixed;right:16px;bottom:16px;width:min(380px,calc(100vw - 32px));max-height:min(72vh,640px);display:flex;flex-direction:column;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);z-index:2147483646;font-size:13px;line-height:1.45;overflow:hidden}',
     '.panel.min{max-height:none;width:auto}',
-    '.panel.min .body,.panel.min .foot,.panel.min .tabs{display:none}',
-    '.head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}',
-    '.logo{width:22px;height:22px;border-radius:6px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}',
-    '.title{font-weight:600;font-size:13px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '.icon{border:0;background:transparent;color:var(--muted);cursor:pointer;width:28px;height:28px;border-radius:8px;font-size:15px;line-height:1}',
+    '.panel.min .body,.panel.min .foot,.panel.min .tabs,.panel.min .summary{display:none}',
+    '.head{display:flex;align-items:center;gap:9px;padding:11px 10px 11px 14px}',
+    '.logo{width:22px;height:22px;border-radius:6px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-weight:800;font-size:12px;flex:none}',
+    '.title{font-weight:650;font-size:14px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.icon{border:0;background:transparent;color:var(--muted);cursor:pointer;width:28px;height:28px;border-radius:7px;font-size:15px;line-height:1;display:grid;place-items:center}',
     '.icon:hover{background:var(--soft);color:var(--fg)}',
-    '.stats{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px 0}',
-    '.chip{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--muted)}',
-    '.chip b{color:var(--fg)}',
-    '.tabs{display:flex;gap:4px;padding:8px 12px 0}',
-    '.tab{border:1px solid var(--line);background:transparent;color:var(--muted);padding:4px 10px;border-radius:8px;cursor:pointer;font-size:12px}',
-    '.tab.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}',
-    '.body{overflow:auto;padding:6px 6px 8px;flex:1}',
-    '.empty{color:var(--muted);padding:16px;text-align:center}',
-    '.item{display:flex;gap:8px;align-items:flex-start;padding:8px 6px;border-radius:8px;cursor:pointer}',
+    '.summary{padding:0 14px 10px;color:var(--fg2)}',
+    '.summary b{color:var(--leaf);font-weight:700}.summary .need{color:var(--marigold);font-weight:700}',
+    '.note{color:var(--muted);font-size:12px;margin-top:3px}',
+    '.watch{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;margin-top:4px}',
+    '.watch i{width:6px;height:6px;border-radius:50%;background:var(--leaf);display:inline-block}',
+    '.tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line)}',
+    '.tab{border:0;background:transparent;color:var(--muted);padding:8px 8px 9px;cursor:pointer;font-size:13px;font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}',
+    '.tab.on{color:var(--fg);border-bottom-color:var(--accent)}',
+    '.body{overflow:auto;padding:4px 6px 6px;flex:1}',
+    '.empty{color:var(--muted);padding:18px 12px;text-align:center}',
+    '.item{display:flex;gap:10px;align-items:center;padding:8px;border-radius:8px;cursor:pointer}',
     '.item:hover{background:var(--soft)}',
-    '.bar{width:3px;align-self:stretch;border-radius:3px;flex:none;background:var(--green)}',
-    '.bar.ai{background:var(--violet)}.bar.saved{background:var(--cyan)}.bar.manual{background:var(--amber)}.bar.undone{background:var(--line)}',
+    '.bar{width:3px;align-self:stretch;border-radius:3px;flex:none;background:var(--leaf)}',
+    '.bar.ai{background:var(--violet)}.bar.saved{background:var(--teal)}.bar.manual{background:var(--marigold)}.bar.undone{background:var(--line)}',
     '.txt{flex:1;min-width:0}',
     '.lbl{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '.val{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '.val.ph{color:var(--amber)}',
-    '.src{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-left:4px}',
-    '.acts{display:flex;gap:2px;flex:none}',
-    '.foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:center}',
-    '.btn{border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:7px 10px;border-radius:9px;cursor:pointer;font-size:12px;font-weight:600}',
+    '.val{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.val.ph{color:var(--marigold)}',
+    '.src{font-size:11px;font-weight:600;flex:none;color:var(--muted)}',
+    '.src.ai{color:var(--violet)}.src.saved{color:var(--teal)}.src.manual{color:var(--marigold)}',
+    '.acts{display:flex;gap:0;flex:none}',
+    '.foot{display:flex;gap:4px;padding:10px;border-top:1px solid var(--line);align-items:center}',
+    '.btn{border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:6px 11px;border-radius:8px;cursor:pointer;font-size:12.5px;font-weight:600}',
     '.btn:hover{background:var(--soft)}',
     '.btn.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}',
+    '.btn.pri:hover{filter:brightness(1.07)}',
+    '.btn.link{border-color:transparent;background:transparent;color:var(--muted);padding:6px 6px}',
+    '.btn.link:hover{color:var(--fg);background:var(--soft)}',
     '.btn:disabled{opacity:.5;cursor:default}',
     '.grow{flex:1}',
-    '.note{font-size:11px;color:var(--muted);padding:4px 12px 0}'
+    '@media (prefers-reduced-motion: reduce){.toast{transition:none}}'
   ].join('');
 
   var host = null, root = null, wrap = null, toastTimer = null;
 
   function ensureHost() {
-    if (host && host.isConnected) return;
+    if (host && host.isConnected) { applyTheme(); return; }
     host = document.getElementById(RF.dom.HOST_ID);
     if (!host) {
       host = document.createElement('div');
@@ -65,6 +75,11 @@
     wrap.className = 'wrap';
     root.appendChild(style);
     root.appendChild(wrap);
+    applyTheme();
+  }
+  function applyTheme() {
+    var t = RF.state && RF.state.data && RF.state.data.settings && RF.state.data.settings.ui && RF.state.data.settings.ui.theme;
+    if (t === 'light' || t === 'dark') host.setAttribute('data-theme', t); else host.removeAttribute('data-theme');
   }
 
   function el(tag, cls, text) {
@@ -77,98 +92,117 @@
   function toast(msg, type, ms) {
     ensureHost();
     var t = root.querySelector('.toast');
-    if (!t) { t = el('div', 'toast'); t.appendChild(el('span', 'dot')); t.appendChild(el('span', 'msg')); wrap.appendChild(t); }
+    if (!t) { t = el('div', 'toast'); t.setAttribute('role', 'status'); wrap.appendChild(t); }
     t.className = 'toast ' + (type || 'info');
-    t.querySelector('.msg').textContent = msg;
+    t.textContent = msg;
     requestAnimationFrame(function () { t.classList.add('show'); });
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.classList.remove('show'); }, ms || (type === 'error' ? 7000 : 3200));
   }
 
-  var SRC_LABEL = { profile: 'profile', saved: 'saved answer', ai: 'AI', resume: 'resume file', manual: 'needs you', undone: 'undone' };
+  var SRC_LABEL = { profile: 'Profile', saved: 'Saved answer', ai: 'AI', resume: 'Resume', manual: 'Needs you', undone: 'Undone' };
 
-  // state: { items, stats, handlers:{fillAgain, saveAll, undo(item), save(item), focus(item), undoAll, close} }
+  // state: { items, stats, handlers:{fillAgain, saveAll, undo(item), save(item), focus(item), undoAll, report, close} }
   var current = null, tab = 'needs';
   function showPanel(state) {
     ensureHost();
     current = state;
     var needs = state.items.filter(function (i) { return i.source === 'manual'; }).length;
     if (!needs && tab === 'needs') tab = 'filled';
+    if (needs && tab === 'filled' && state.stats.needs && !state.keepTab) tab = 'needs';
     render();
   }
 
   function render() {
     if (!current) return;
-    var state = current, h = state.handlers;
+    var state = current, h = state.handlers, s = state.stats;
     var old = root.querySelector('.panel');
     var minimized = old && old.classList.contains('min');
     if (old) old.remove();
 
     var p = el('div', 'panel' + (minimized ? ' min' : ''));
+    p.setAttribute('role', 'dialog');
+    p.setAttribute('aria-label', 'ResumeFlow review');
     var head = el('div', 'head');
     head.appendChild(el('div', 'logo', 'R'));
-    var s = state.stats;
-    head.appendChild(el('div', 'title', minimized ? 'ResumeFlow · ' + s.filled + ' filled' + (s.needs ? ' · ' + s.needs + ' need you' : '') : 'ResumeFlow — review'));
-    var bMin = el('button', 'icon', minimized ? '▴' : '▾'); bMin.title = minimized ? 'Expand' : 'Minimise';
+    head.appendChild(el('div', 'title', minimized ? s.filled + ' filled' + (s.needs ? ', ' + s.needs + ' need you' : '') : 'Review before you submit'));
+    var bMin = el('button', 'icon', minimized ? '▴' : '▾');
+    bMin.title = minimized ? 'Expand' : 'Minimise'; bMin.setAttribute('aria-label', bMin.title);
     bMin.onclick = function () { p.classList.toggle('min'); render(); };
-    var bClose = el('button', 'icon', '✕'); bClose.title = 'Close (keeps filled values)';
+    var bClose = el('button', 'icon', '✕');
+    bClose.title = 'Close panel (filled values stay)'; bClose.setAttribute('aria-label', bClose.title);
     bClose.onclick = function () { h.close(); };
     head.appendChild(bMin); head.appendChild(bClose);
     p.appendChild(head);
 
     if (!minimized) {
-      var stats = el('div', 'stats');
-      [['Filled', s.filled], ['From saved answers', s.saved], ['By AI', s.ai], ['Need you', s.needs]].forEach(function (x) {
-        if (x[1] || x[0] === 'Filled') { var c = el('span', 'chip'); c.appendChild(el('b', '', String(x[1]))); c.appendChild(document.createTextNode(' ' + x[0])); stats.appendChild(c); }
-      });
-      p.appendChild(stats);
-      if (s.note) p.appendChild(el('div', 'note', s.note));
+      var sum = el('div', 'summary');
+      sum.appendChild(el('b', '', String(s.filled)));
+      sum.appendChild(document.createTextNode(' filled'));
+      var extra = [];
+      if (s.saved) extra.push(s.saved + ' from saved answers');
+      if (s.ai) extra.push(s.ai + ' by AI');
+      if (extra.length) sum.appendChild(document.createTextNode(' (' + extra.join(', ') + ')'));
+      if (s.needs) { sum.appendChild(document.createTextNode(', ')); sum.appendChild(el('span', 'need', String(s.needs))); sum.appendChild(document.createTextNode(' need you')); }
+      if (s.note) sum.appendChild(el('div', 'note', s.note));
+      if (s.auto) { var w = el('div', 'watch'); w.appendChild(el('i')); w.appendChild(document.createTextNode('New steps of this form fill automatically')); sum.appendChild(w); }
+      p.appendChild(sum);
 
       var tabs = el('div', 'tabs');
+      tabs.setAttribute('role', 'tablist');
       [['needs', 'Needs you (' + s.needs + ')'], ['filled', 'Filled (' + s.filled + ')']].forEach(function (t) {
         var b = el('button', 'tab' + (tab === t[0] ? ' on' : ''), t[1]);
-        b.onclick = function () { tab = t[0]; render(); };
+        b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(tab === t[0]));
+        b.onclick = function () { tab = t[0]; state.keepTab = true; render(); };
         tabs.appendChild(b);
       });
       p.appendChild(tabs);
 
       var body = el('div', 'body');
       var list = state.items.filter(function (i) { return tab === 'needs' ? i.source === 'manual' : i.source !== 'manual'; });
-      if (!list.length) body.appendChild(el('div', 'empty', tab === 'needs' ? 'Nothing left — every detected field is filled. Review the page before submitting.' : 'Nothing filled yet.'));
+      if (!list.length) body.appendChild(el('div', 'empty', tab === 'needs' ? 'Nothing left for you here. Check the page, then submit on the site.' : 'Nothing filled yet.'));
       list.forEach(function (it) {
         var row = el('div', 'item');
+        row.setAttribute('tabindex', '0');
         row.appendChild(el('div', 'bar ' + it.source));
         var txt = el('div', 'txt');
-        var lb = el('div', 'lbl', it.label || '(unlabelled field)');
-        lb.appendChild(el('span', 'src', '· ' + (SRC_LABEL[it.source] || it.source)));
-        txt.appendChild(lb);
+        txt.appendChild(el('div', 'lbl', it.label || 'Unlabelled field'));
         txt.appendChild(el('div', 'val' + (it.source === 'manual' ? ' ph' : ''), it.source === 'manual' ? (it.hint || 'Fill this in on the page') : it.value));
         row.appendChild(txt);
+        if (it.source !== 'manual') row.appendChild(el('span', 'src ' + it.source, SRC_LABEL[it.source] || it.source));
         var acts = el('div', 'acts');
         if (it.canSave) {
-          var sv = el('button', 'icon', '☆'); sv.title = 'Remember my answer to this question for next time';
-          sv.onclick = function (e) { e.stopPropagation(); h.save(it).then(function (ok) { sv.textContent = ok ? '★' : '☆'; }); };
+          var sv = el('button', 'icon', '☆');
+          sv.title = 'Remember this answer for similar questions'; sv.setAttribute('aria-label', sv.title);
+          sv.onclick = function (e) { e.stopPropagation(); h.save(it).then(function (ok) { if (ok) { sv.textContent = '★'; sv.title = 'Saved'; } }); };
           acts.appendChild(sv);
         }
         if (it.canUndo && it.source !== 'manual' && it.source !== 'undone') {
-          var un = el('button', 'icon', '↺'); un.title = 'Undo this field';
+          var un = el('button', 'icon', '↺');
+          un.title = 'Undo this field'; un.setAttribute('aria-label', 'Undo ' + (it.label || 'field'));
           un.onclick = function (e) { e.stopPropagation(); h.undo(it); };
           acts.appendChild(un);
         }
         row.appendChild(acts);
         row.onclick = function () { h.focus(it); };
+        row.onkeydown = function (e) { if (e.key === 'Enter') h.focus(it); };
         body.appendChild(row);
       });
       p.appendChild(body);
 
       var foot = el('div', 'foot');
-      var again = el('button', 'btn pri', 'Fill again'); again.title = 'Re-scan (use after "Next" on multi-step forms)';
+      var again = el('button', 'btn pri', 'Fill again');
+      again.title = 'Look for new fields, for example after pressing Next on the site';
       again.onclick = function () { again.disabled = true; h.fillAgain(); };
-      var save = el('button', 'btn', 'Save my answers'); save.title = 'Remember answers you typed for questions ResumeFlow could not answer';
-      save.onclick = function () { save.disabled = true; h.saveAll().then(function (n) { save.textContent = n ? 'Saved ' + n : 'Nothing new'; setTimeout(function () { save.disabled = false; save.textContent = 'Save my answers'; }, 2000); }); };
-      var undoAll = el('button', 'btn', 'Undo all');
+      var save = el('button', 'btn', 'Save answers');
+      save.title = 'Remember what you typed for questions ResumeFlow could not answer';
+      save.onclick = function () { save.disabled = true; h.saveAll().then(function (n) { save.textContent = n ? 'Saved ' + n : 'Nothing to save'; setTimeout(function () { save.disabled = false; save.textContent = 'Save answers'; }, 2000); }); };
+      var rep = el('button', 'btn link', 'Report form');
+      rep.title = 'Save this form\'s field labels (not your answers) to improve ResumeFlow';
+      rep.onclick = function () { rep.disabled = true; h.report().then(function () { rep.textContent = 'Reported'; }); };
+      var undoAll = el('button', 'btn link', 'Undo all');
       undoAll.onclick = function () { h.undoAll(); };
-      foot.appendChild(again); foot.appendChild(save); foot.appendChild(el('div', 'grow')); foot.appendChild(undoAll);
+      foot.appendChild(again); foot.appendChild(save); foot.appendChild(el('div', 'grow')); foot.appendChild(undoAll); foot.appendChild(rep);
       p.appendChild(foot);
     }
     wrap.appendChild(p);

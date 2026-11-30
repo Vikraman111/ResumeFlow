@@ -4,69 +4,98 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ResumeFlow Settings</title>
+  <script src="../common/theme-boot.js"></script>
   <link rel="stylesheet" href="../common/ui.css">
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
   <header class="bar">
-    <div class="brand"><span class="logo">R</span><span>ResumeFlow</span><span class="muted ver" id="ver"></span></div>
+    <div class="brand"><span class="logo">R</span><span>ResumeFlow</span><span class="ver muted" id="ver"></span></div>
+    <div class="bar-mid">
+      <div class="meter-mini" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="meter-bar"><div class="meter-mini-fill" id="meter"></div></div>
+      <span id="meter-txt" class="muted"></span>
+    </div>
     <div class="bar-right">
-      <div class="meter-mini" title="Profile completeness"><div class="meter-mini-fill" id="meter"></div></div>
-      <span class="muted" id="meter-txt"></span>
       <span class="saved" id="saved" aria-live="polite"></span>
+      <div id="theme"></div>
     </div>
   </header>
 
   <div class="layout">
-    <nav class="side" id="nav">
-      <div class="nav-group">Your profile</div>
+    <nav class="rail" id="nav" aria-label="Settings sections">
+      <a href="#start" data-nav="start">Get started</a>
+      <div class="rail-group">Profile</div>
+      <a href="#resume" data-nav="resume"><span>Resume</span><span class="st" id="st-resume"></span></a>
       <div id="nav-profile"></div>
-      <a href="#experience" data-nav="experience">💼 Work history</a>
-      <a href="#resume" data-nav="resume">📄 Resume file</a>
-      <a href="#answers" data-nav="answers">⭐ Saved answers</a>
-      <div class="nav-group">Setup</div>
-      <a href="#ai" data-nav="ai">🤖 AI provider</a>
-      <a href="#local" data-nav="local">💻 Run a model on your laptop</a>
-      <a href="#behaviour" data-nav="behaviour">⚙️ Fill behaviour</a>
-      <a href="#backup" data-nav="backup">🗂️ Backup &amp; reset</a>
+      <a href="#experience" data-nav="experience"><span>Work history</span><span class="st" id="st-exp"></span></a>
+      <div class="rail-group">Your activity</div>
+      <a href="#applications" data-nav="applications"><span>Applications</span><span class="st" id="st-apps"></span></a>
+      <a href="#answers" data-nav="answers"><span>Saved answers</span><span class="st" id="st-ans"></span></a>
+      <div class="rail-group">Setup</div>
+      <a href="#ai" data-nav="ai"><span>AI helper</span><span class="st" id="st-ai"></span></a>
+      <a href="#local" data-nav="local">Run AI on your laptop</a>
+      <a href="#behaviour" data-nav="behaviour">How filling works</a>
+      <a href="#backup" data-nav="backup">Backup and reset</a>
+      <a href="#diagnostics" data-nav="diagnostics"><span>Form reports</span><span class="st" id="st-rep"></span></a>
     </nav>
 
-    <main class="main">
-      <section id="profile" class="intro card">
-        <h1>Your application profile</h1>
-        <p class="muted">Fill this once. ResumeFlow uses it to fill job applications on any site: Naukri, LinkedIn, Workday, Greenhouse, Lever, campus portals and company career pages. Everything is stored <b>only in this browser</b>. Changes save automatically.</p>
-        <div class="missing" id="missing"></div>
+    <main class="sheet">
+      <section id="start" class="block start">
+        <h1>Fill job applications in one click</h1>
+        <p class="lede">Tell ResumeFlow about yourself once. On any application form it fills what it knows, asks AI only for open questions, and marks what is left for you. Everything stays in this browser.</p>
+        <ol class="steps" id="steps"></ol>
+      </section>
+
+      <section id="resume" class="block">
+        <h2>Resume</h2>
+        <p class="desc">Your PDF is attached to "upload resume" fields automatically, and can fill this profile for you.</p>
+        <label class="drop" id="drop">
+          <input type="file" id="resume-input" accept=".pdf,application/pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+          <span class="drop-title" id="drop-title">Drop your resume here or choose a file</span>
+          <span class="drop-sub muted" id="drop-sub">PDF works best. Word files are attached but can't be read. Up to 5 MB.</span>
+        </label>
+        <div class="resume-actions" id="resume-actions" hidden>
+          <button class="btn primary" id="import-ai" type="button">Fill profile with AI</button>
+          <button class="btn" id="import-quick" type="button">Quick import, no AI</button>
+          <button class="btn quiet danger" id="resume-remove" type="button">Remove file</button>
+        </div>
+        <p class="hint" id="import-hint"></p>
       </section>
 
       <div id="profile-sections"></div>
 
-      <section id="experience" class="card">
-        <h2>💼 Work history</h2>
-        <p class="muted">Internships count too. The entry marked "current" fills current company / designation fields.</p>
+      <section id="experience" class="block">
+        <h2>Work history</h2>
+        <p class="desc">Jobs and internships, newest first. Forms that ask for several jobs get one per block; the one marked current fills "current company" questions.</p>
         <div id="exp-list"></div>
-        <button class="btn" id="exp-add">+ Add experience</button>
+        <button class="btn" id="exp-add" type="button">Add a job</button>
       </section>
 
-      <section id="resume" class="card">
-        <h2>📄 Resume file</h2>
-        <p class="muted">Attached automatically to "Upload resume / CV" fields. PDF or Word, up to 5 MB. Stored only in this browser.</p>
-        <div id="resume-current" class="resume-current"></div>
-        <label class="btn upload">Choose file<input type="file" id="resume-input" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>
-      </section>
-
-      <section id="answers" class="card">
-        <h2>⭐ Saved answers</h2>
-        <p class="muted">Answers to questions your profile doesn't cover ("Why do you want to join us?", "Are you OK with a 2-year bond?"). Save them from the panel on any form with ☆ / "Save my answers", or add them here. Similar questions on other sites reuse them.</p>
-        <div class="answers-tools">
-          <input type="search" id="ans-search" placeholder="Search saved answers">
-          <button class="btn" id="ans-add">+ Add answer</button>
+      <section id="applications" class="block">
+        <div class="block-head">
+          <h2>Applications</h2>
+          <div class="row">
+            <button class="btn small" id="apps-export" type="button">Export CSV</button>
+          </div>
         </div>
+        <p class="desc">Every form you fill is logged here. Update the status as you hear back.</p>
+        <div class="filters" id="apps-filters" role="group" aria-label="Filter by status"></div>
+        <div id="apps-list"></div>
+      </section>
+
+      <section id="answers" class="block">
+        <div class="block-head">
+          <h2>Saved answers</h2>
+          <button class="btn small" id="ans-add" type="button">Add answer</button>
+        </div>
+        <p class="desc">Answers to questions your profile doesn't cover, such as "Why do you want to join us?" or "Are you fine with a 2-year bond?". Save them from the panel on any form; similar questions elsewhere reuse them.</p>
+        <input type="search" id="ans-search" class="search" placeholder="Search saved answers" aria-label="Search saved answers">
         <div id="ans-list"></div>
       </section>
 
-      <section id="ai" class="card">
-        <h2>🤖 AI provider</h2>
-        <p class="muted">Optional. Most fields are filled from your profile without AI. AI is only asked about the questions left over (open-ended or unusual ones), once per form, in a single request.</p>
+      <section id="ai" class="block">
+        <h2>AI helper</h2>
+        <p class="desc">Optional. Most fields are filled from your profile. AI only answers the questions left over, in one request per form, and can read your resume to set up this profile.</p>
         <div class="grid">
           <div class="field span-2">
             <label for="ai-provider">Provider</label>
@@ -85,7 +114,7 @@
             <input type="url" id="ai-base" spellcheck="false">
             <div class="help" id="ai-base-help"></div>
           </div>
-          <div class="field span-2">
+          <div class="field span-2" id="ai-model-wrap">
             <label for="ai-model">Model</label>
             <div class="row">
               <input type="text" id="ai-model" list="ai-models" spellcheck="false">
@@ -99,82 +128,106 @@
           <div>Firefox asks for your permission before ResumeFlow sends profile details to an online AI provider.</div>
           <button class="btn small" id="ai-consent-btn" type="button">Allow</button>
         </div>
-        <div class="row gap">
+        <div class="row gap" id="ai-test-row">
           <button class="btn primary" id="ai-test" type="button">Test connection</button>
-          <span id="ai-test-out" class="test-out"></span>
+          <span id="ai-test-out" class="test-out" aria-live="polite"></span>
         </div>
-        <div class="privacy">
-          <b>What is sent to the AI:</b> only the leftover question labels and options from the form, plus a short profile summary (name, city, education, skills, experience, CTC, notice period, preferences). Your category, PwD status, date of birth, parents' names, address, phone and email are <b>never</b> sent. Fields asking for passwords, OTPs, Aadhaar, PAN or bank details are never touched.
-        </div>
+        <p class="privacy">Only the open questions and options from the form, the job description, and a short profile summary are sent: name, city, education, skills, experience, CTC, notice period and preferences. Category, PwD status, date of birth, parents' names, address, phone and email are never sent with form questions. Password, OTP, Aadhaar, PAN and bank fields are never touched.</p>
       </section>
 
-      <section id="local" class="card">
-        <h2>💻 Run a model on your laptop (free, private)</h2>
-        <p class="muted">A local model keeps everything on your machine and costs nothing. It is slower than cloud APIs. Choose a model that fits your RAM:</p>
+      <section id="local" class="block">
+        <h2>Run AI on your laptop</h2>
+        <p class="desc">Free and private: nothing leaves your computer. Slower than online providers. Pick a model that fits your memory:</p>
         <table class="tbl">
-          <tr><th>Laptop RAM</th><th>Ollama model</th><th>Notes</th></tr>
-          <tr><td>8 GB</td><td><code>llama3.2:3b</code> or <code>qwen2.5:3b</code></td><td>Fast, fine for yes/no and short answers</td></tr>
-          <tr><td>16 GB</td><td><code>llama3.1:8b</code> or <code>qwen2.5:7b</code></td><td>Recommended — good written answers</td></tr>
-          <tr><td>32 GB+</td><td><code>qwen2.5:14b</code> or <code>gemma2:27b</code></td><td>Best quality, slower</td></tr>
+          <thead><tr><th>Laptop memory</th><th>Ollama model</th><th>Good for</th></tr></thead>
+          <tbody>
+            <tr><td>8 GB</td><td><code>llama3.2:3b</code> or <code>qwen2.5:3b</code></td><td>Yes/no and short answers</td></tr>
+            <tr><td>16 GB</td><td><code>llama3.1:8b</code> or <code>qwen2.5:7b</code></td><td>Recommended for everything</td></tr>
+            <tr><td>32 GB or more</td><td><code>qwen2.5:14b</code></td><td>Best written answers</td></tr>
+          </tbody>
         </table>
-
-        <h3>Option A — Ollama</h3>
-        <ol class="steps">
-          <li>Install Ollama from <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a> (macOS: you can also run <code>brew install ollama</code>).</li>
-          <li>Download a model: <div class="code"><code>ollama pull llama3.1:8b</code><button class="copy">Copy</button></div></li>
-          <li>Allow browser extensions to call Ollama. Ollama blocks requests from extensions unless you allow them:
-            <div class="os-tabs">
-              <b>macOS</b> (then quit and reopen the Ollama app):
-              <div class="code"><code>launchctl setenv OLLAMA_ORIGINS "chrome-extension://*,moz-extension://*"</code><button class="copy">Copy</button></div>
-              <b>Windows</b> (PowerShell, then quit Ollama from the tray and start it again):
-              <div class="code"><code>setx OLLAMA_ORIGINS "chrome-extension://*,moz-extension://*"</code><button class="copy">Copy</button></div>
-              <b>Linux</b> (systemd):
-              <div class="code"><code>sudo systemctl edit ollama  # add: [Service] Environment="OLLAMA_ORIGINS=chrome-extension://*,moz-extension://*"</code><button class="copy">Copy</button></div>
-              <b>Or just for this session</b> (any OS, from a terminal):
-              <div class="code"><code>OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*" ollama serve</code><button class="copy">Copy</button></div>
-            </div>
+        <h3>Ollama</h3>
+        <ol class="guide">
+          <li>Install Ollama from <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a>.</li>
+          <li>Download a model in a terminal:<div class="code"><code>ollama pull llama3.1:8b</code><button class="copy" type="button">Copy</button></div></li>
+          <li>Let browser extensions talk to Ollama, then restart Ollama.
+            <div class="os"><span>macOS</span><div class="code"><code>launchctl setenv OLLAMA_ORIGINS "chrome-extension://*,moz-extension://*"</code><button class="copy" type="button">Copy</button></div></div>
+            <div class="os"><span>Windows</span><div class="code"><code>setx OLLAMA_ORIGINS "chrome-extension://*,moz-extension://*"</code><button class="copy" type="button">Copy</button></div></div>
+            <div class="os"><span>Any system, one session</span><div class="code"><code>OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*" ollama serve</code><button class="copy" type="button">Copy</button></div></div>
+            <p class="hint">Linux with systemd: <code>sudo systemctl edit ollama</code>, add <code>Environment="OLLAMA_ORIGINS=chrome-extension://*,moz-extension://*"</code> under <code>[Service]</code>, then restart it.</p>
           </li>
-          <li>In <a href="#ai">AI provider</a> pick <b>Ollama</b>, click <b>Load models</b>, choose your model and press <b>Test connection</b>.</li>
+          <li>Above, choose <b>Ollama</b>, press <b>Load models</b>, pick yours and press <b>Test connection</b>.</li>
         </ol>
-
-        <h3>Option B — LM Studio</h3>
-        <ol class="steps">
-          <li>Install <a href="https://lmstudio.ai" target="_blank" rel="noopener">LM Studio</a> and download a model from its Discover tab (e.g. "Llama 3.1 8B Instruct" or "Qwen2.5 7B Instruct").</li>
-          <li>Open the <b>Developer</b> tab, load the model, and press <b>Start server</b> (default port 1234). Turn on <b>Enable CORS</b> in the server settings.</li>
-          <li>In <a href="#ai">AI provider</a> pick <b>LM Studio</b>, click <b>Load models</b>, choose the model and press <b>Test connection</b>.</li>
+        <h3>LM Studio</h3>
+        <ol class="guide">
+          <li>Install <a href="https://lmstudio.ai" target="_blank" rel="noopener">LM Studio</a> and download a model such as Qwen2.5 7B Instruct.</li>
+          <li>In the Developer tab, load it, start the server (port 1234) and turn on Enable CORS.</li>
+          <li>Above, choose <b>LM Studio</b>, press <b>Load models</b> and <b>Test connection</b>.</li>
         </ol>
-
-        <h3>Other local servers</h3>
-        <p class="muted">llama.cpp (<code>llama-server</code>), Jan, vLLM, LocalAI and most others offer an OpenAI-compatible API. Pick <b>Custom OpenAI-compatible server</b> and enter the base URL ending in <code>/v1</code>, e.g. <code>http://localhost:8080/v1</code>.</p>
-        <p class="muted"><b>Troubleshooting:</b> "Cannot reach" → the server isn't running. "Refused the request" (403) → the OLLAMA_ORIGINS step wasn't applied; restart Ollama after setting it. Slow first answer → the model is loading into memory; later answers are faster.</p>
+        <p class="hint">Other local servers (llama.cpp, Jan, vLLM, LocalAI) work as <b>Custom OpenAI-compatible server</b> with a URL ending in <code>/v1</code>. If you see "cannot reach", the server isn't running; "refused the request" means the OLLAMA_ORIGINS step wasn't applied.</p>
       </section>
 
-      <section id="behaviour" class="card">
-        <h2>⚙️ Fill behaviour</h2>
-        <label class="check"><input type="checkbox" id="set-useAI"> Use AI for questions my profile and saved answers can't answer</label>
-        <label class="check"><input type="checkbox" id="set-attachResume"> Attach my resume file to resume upload fields</label>
-        <label class="check"><input type="checkbox" id="set-overwrite"> Overwrite values that are already filled on the page <span class="muted">(off = never touch what you or the site already entered)</span></label>
-        <label class="check"><input type="checkbox" id="set-showPanel"> Show the review panel on the page after filling</label>
-        <p class="muted small">Keyboard shortcut: <b id="shortcut-txt">Alt+Shift+F</b>. To change it, open <code id="shortcut-where">chrome://extensions/shortcuts</code>.</p>
-      </section>
-
-      <section id="backup" class="card">
-        <h2>🗂️ Backup &amp; reset</h2>
-        <p class="muted">Export your profile and saved answers to move them to another browser or keep a backup.</p>
-        <div class="row gap wrap">
-          <button class="btn" id="export">Export backup (.json)</button>
-          <label class="check inline"><input type="checkbox" id="export-keys"> include API keys</label>
-          <label class="btn upload">Import backup<input type="file" id="import" accept="application/json,.json" hidden></label>
-          <span class="grow"></span>
-          <button class="btn danger" id="reset">Reset everything</button>
+      <section id="behaviour" class="block">
+        <h2>How filling works</h2>
+        <div class="toggles">
+          <label class="toggle"><input type="checkbox" id="set-useAI"><span><b>Ask AI about open questions</b><small>Only questions your profile and saved answers can't answer.</small></span></label>
+          <label class="toggle"><input type="checkbox" id="set-autoNext"><span><b>Keep filling as the form moves on</b><small>After you press Autofill, new steps and sections of the same form are filled as they appear.</small></span></label>
+          <label class="toggle"><input type="checkbox" id="set-addEntries"><span><b>Add extra jobs and degrees</b><small>Presses "Add another" on forms that start with one empty block.</small></span></label>
+          <label class="toggle"><input type="checkbox" id="set-attachResume"><span><b>Attach my resume</b><small>To fields that ask for a resume or CV.</small></span></label>
+          <label class="toggle"><input type="checkbox" id="set-trackApplications"><span><b>Log applications</b><small>Adds each form you fill to Applications.</small></span></label>
+          <label class="toggle"><input type="checkbox" id="set-showPanel"><span><b>Show the review panel</b><small>Lists what was filled and what needs you, with undo.</small></span></label>
+          <label class="toggle"><input type="checkbox" id="set-overwrite"><span><b>Replace values already on the page</b><small>Off means ResumeFlow never changes what you or the site already entered.</small></span></label>
         </div>
+        <p class="hint">Keyboard shortcut: <b id="shortcut-txt">Alt+Shift+F</b>. Change it in <code id="shortcut-where">chrome://extensions/shortcuts</code>.</p>
+      </section>
+
+      <section id="backup" class="block">
+        <h2>Backup and reset</h2>
+        <p class="desc">Move your profile, saved answers and applications to another browser, or keep a copy.</p>
+        <div class="row gap wrap">
+          <button class="btn" id="export" type="button">Export backup</button>
+          <label class="check"><input type="checkbox" id="export-keys"> Include API keys</label>
+          <label class="btn file-btn">Import backup<input type="file" id="import" accept="application/json,.json"></label>
+          <span class="grow"></span>
+          <button class="btn danger" id="reset" type="button">Delete all my data</button>
+        </div>
+      </section>
+
+      <section id="diagnostics" class="block">
+        <div class="block-head">
+          <h2>Form reports</h2>
+          <div class="row">
+            <button class="btn small" id="rep-export" type="button">Export</button>
+            <button class="btn small quiet danger" id="rep-clear" type="button">Delete all</button>
+          </div>
+        </div>
+        <p class="desc">When a form isn't filled well, press "Report form" in the on-page panel. The report keeps field labels and types only, never your answers, so it is safe to share for improving ResumeFlow.</p>
+        <div id="rep-list"></div>
       </section>
     </main>
   </div>
 
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <form method="dialog" class="dlg">
+      <h2 id="import-title">Review what we found</h2>
+      <p class="desc" id="import-src"></p>
+      <div class="dlg-list" id="import-list"></div>
+      <div class="dlg-foot">
+        <label class="check"><input type="checkbox" id="import-all"> Select all</label>
+        <span class="grow"></span>
+        <button class="btn" value="cancel" type="submit">Cancel</button>
+        <button class="btn primary" id="import-apply" value="apply" type="submit">Add to profile</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
   <script src="../common/api.js"></script>
   <script src="../common/profile.js"></script>
   <script src="../common/providers.js"></script>
+  <script src="../common/theme.js"></script>
+  <script src="../common/resume-parse.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

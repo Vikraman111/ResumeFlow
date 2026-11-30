@@ -4,54 +4,68 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ResumeFlow</title>
+  <script src="../common/theme-boot.js"></script>
   <link rel="stylesheet" href="../common/ui.css">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <header class="top">
     <div class="brand"><span class="logo">R</span><span>ResumeFlow</span></div>
-    <button class="icon-btn" id="open-settings" title="Settings" aria-label="Open settings">⚙</button>
+    <div class="top-actions">
+      <div id="theme"></div>
+      <button class="icon-btn" id="open-settings" title="Open settings" aria-label="Open settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
   </header>
 
   <div id="perm" class="notice warn" hidden>
-    <div>ResumeFlow needs permission to read and fill forms on websites.</div>
-    <button class="btn small" id="grant">Allow on all sites</button>
+    <div>ResumeFlow needs access to websites to read and fill forms.</div>
+    <button class="btn small" id="grant">Allow access</button>
   </div>
 
-  <section class="card profile">
+  <section class="profile">
     <div class="who">
-      <div class="avatar" id="avatar">?</div>
-      <div class="who-txt">
-        <div class="name" id="name">No profile yet</div>
-        <div class="muted" id="email">Add your details in Settings</div>
-      </div>
+      <div class="name" id="name">No profile yet</div>
+      <div class="pct" id="pct" aria-label="Profile completeness">0%</div>
     </div>
-    <div class="meter"><div class="meter-fill" id="meter"></div></div>
-    <div class="meter-row"><span class="muted" id="meter-txt">Profile 0% complete</span><a href="#" id="complete">Complete profile →</a></div>
-    <div class="missing muted" id="missing"></div>
+    <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="meter-bar"><div class="meter-fill" id="meter"></div></div>
+    <div class="meter-row">
+      <span class="muted" id="missing">Add your details once and every form gets them.</span>
+      <a href="#" id="complete">Finish profile</a>
+    </div>
   </section>
 
-  <button class="fill" id="fill"><span class="fill-ico">⚡</span><span id="fill-txt">Autofill this page</span></button>
-  <div class="shortcut muted" id="shortcut"></div>
+  <button class="fill" id="fill">
+    <span class="fill-main">
+      <svg class="fill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+      <span id="fill-txt">Autofill this page</span>
+    </span>
+    <kbd id="shortcut"></kbd>
+  </button>
 
-  <div id="result" class="result" hidden></div>
+  <div id="result" class="result" hidden aria-live="polite"></div>
 
-  <section class="card ai-row">
+  <dl class="facts">
     <div>
-      <div class="ai-label">AI for open-ended questions</div>
-      <div class="muted" id="ai-status">Off</div>
+      <dt>AI helper</dt>
+      <dd><span id="ai-status">Off</span> <a href="#" id="ai-change">Change</a></dd>
     </div>
-    <a href="#" id="ai-change">Change</a>
-  </section>
+    <div>
+      <dt>Applications</dt>
+      <dd><span id="apps">None yet</span> <a href="#" id="apps-view">View</a></dd>
+    </div>
+  </dl>
 
   <footer class="foot">
-    <a href="#" id="clear">Clear highlights</a>
+    <a href="#" id="clear">Clear highlights on this page</a>
     <span class="muted" id="answers-count"></span>
   </footer>
 
   <script src="../common/api.js"></script>
   <script src="../common/profile.js"></script>
   <script src="../common/providers.js"></script>
+  <script src="../common/theme.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

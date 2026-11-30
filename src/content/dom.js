@@ -206,8 +206,42 @@
       maxLength: el.maxLength > 0 ? el.maxLength : 0,
       min: el.getAttribute('min') || '', step: el.getAttribute('step') || '',
       pattern: el.getAttribute('pattern') || '',
-      itiWidget: !!(el.closest && el.closest('.iti, .intl-tel-input, .react-tel-input, .PhoneInput'))
+      itiWidget: !!(el.closest && el.closest('.iti, .intl-tel-input, .react-tel-input, .PhoneInput')),
+      attrs: ATTRS.map(function (a) { return el.getAttribute(a) || ''; }).join(' ').trim()
     };
+  }
+  // Framework / ATS attributes that often carry the field meaning (Workday, Angular, test ids…)
+  var ATTRS = ['data-automation-id', 'formcontrolname', 'ng-model', 'data-qa', 'data-testid', 'data-test', 'data-field', 'data-name', 'data-ui'];
+
+  // ---------- split date fields (Day / Month / Year boxes or selects) ----------
+  var PART_RE = { day: /^(dd|day|date)$/i, month: /^(mm|month|mon|mmm)$/i, year: /^(yyyy|yy|year)$/i };
+  function partOf(el, label) {
+    var cands = [label, el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('data-automation-id'),
+      (el.getAttribute('name') || '').split(/[_\-.\[\]]/).pop(), (el.id || '').split(/[_\-.]/).pop()];
+    for (var i = 0; i < cands.length; i++) {
+      var c = clean(cands[i]).replace(/^date ?section ?/i, '').replace(/[^a-z]/gi, '');
+      if (!c) continue;
+      for (var k in PART_RE) if (PART_RE[k].test(c)) return k;
+    }
+    return null;
+  }
+  function dateGroupLabel(el) {
+    var node = el.parentElement;
+    for (var i = 0; i < 4 && node; i++) {
+      var parts = Array.prototype.filter.call(node.querySelectorAll('input, select'), function (x) { return !!partOf(x, ''); });
+      var total = controlsIn(node);
+      if (parts.length >= 2 && parts.length <= 3 && total === parts.length) {
+        var t = groupLabel(node, parts[0]);
+        if (t && !PART_RE.day.test(t) && !PART_RE.month.test(t) && !PART_RE.year.test(t)) return t;
+      }
+      if (total > parts.length) break; // reached a container holding other fields: not a date group
+      node = node.parentElement;
+    }
+    return '';
+  }
+  function looksLikeDate(el, label) {
+    var t = (label + ' ' + (el.getAttribute('placeholder') || '') + ' ' + (el.className || '') + ' ' + (el.name || '')).toLowerCase();
+    return /dd|mm|yyyy|date|dob|birth|datepicker|picker|calendar/.test(t);
   }
 
   // Returns { descs: [...], els: Map uid -> element(s) }
@@ -292,10 +326,18 @@
       } else {
         if (!isShown(el) || !hasSize(el, 4)) return;
         if (getComputedStyle(el).opacity === '0' || el.getAttribute('aria-hidden') === 'true') return;
-        if (el.readOnly && kind !== 'date') return;
+        if (el.readOnly && kind !== 'date' && !looksLikeDate(el, findLabel(el))) return;
       }
       var dd = baseDesc(el, kind);
       dd.label = findLabel(el);
+      if (kind === 'text' && el.readOnly) dd.readonlyDate = true;
+      if (kind === 'text' || kind === 'select' || kind === 'combobox') {
+        var part = partOf(el, dd.label);
+        if (part && dd.label.length <= 8) {
+          var gl = dateGroupLabel(el);
+          if (gl) { dd.datePart = part; dd.partLabel = dd.label; dd.label = gl; }
+        }
+      }
       if (kind === 'file') dd.accept = el.getAttribute('accept') || '';
       if (kind === 'select') {
         dd.options = Array.prototype.map.call(el.options, function (o) { return { value: o.value, text: clean(o.text) }; });
