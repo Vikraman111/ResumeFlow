@@ -1,0 +1,153 @@
+/* ResumeFlow design tokens — "ink on paper".
+   Paper    #F6F7F9  cool page ground       Ink      #18202D  text
+   Rule     #DFE3EA  hairlines              Fountain #2540C9  the one accent (actions, focus)
+   Marigold #B86E00  "needs you"            Leaf     #16794C  "filled"
+   Type: Anek Latin (Ek Type, India) — one family; width axis carries hierarchy. */
+
+@font-face {
+  font-family: "Anek Latin";
+  src: url("../fonts/AnekLatin-latin.woff2") format("woff2");
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  font-display: swap;
+}
+
+:root {
+  --paper: #f6f7f9;
+  --surface: #ffffff;
+  --raised: #fbfcfd;
+  --ink: #18202d;
+  --ink-2: #3b4555;
+  --muted: #5d6879;
+  --rule: #dfe3ea;
+  --rule-strong: #c9d0db;
+  --accent: #2540c9;
+  --accent-ink: #ffffff;
+  --accent-soft: #e8ecfb;
+  --accent-hover: #1d34ab;
+  --leaf: #16794c;
+  --leaf-soft: #e4f3ec;
+  --marigold: #b86e00;
+  --marigold-soft: #fdf2e0;
+  --violet: #6a47d4;
+  --violet-soft: #efeafc;
+  --teal: #0b7783;
+  --danger: #b9312b;
+  --danger-soft: #fbeceb;
+  --focus: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  --shadow-pop: 0 18px 50px -12px rgba(24, 32, 45, .28), 0 2px 6px rgba(24, 32, 45, .08);
+  --r-sm: 6px;
+  --r: 10px;
+  --r-lg: 14px;
+  --font: "Anek Latin", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0e121a;
+    --surface: #151a24;
+    --raised: #1b212d;
+    --ink: #e9edf4;
+    --ink-2: #c3cad6;
+    --muted: #96a1b2;
+    --rule: #262e3c;
+    --rule-strong: #343e50;
+    --accent: #8099ff;
+    --accent-ink: #0b1030;
+    --accent-soft: #1b2448;
+    --accent-hover: #9aaeff;
+    --leaf: #45c98c;
+    --leaf-soft: #12291f;
+    --marigold: #f0a63a;
+    --marigold-soft: #2d2212;
+    --violet: #a990ff;
+    --violet-soft: #221c3d;
+    --teal: #43c4cf;
+    --danger: #f07a70;
+    --danger-soft: #2d1716;
+    --shadow-pop: 0 18px 50px -12px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .4);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0e121a;
+  --surface: #151a24;
+  --raised: #1b212d;
+  --ink: #e9edf4;
+  --ink-2: #c3cad6;
+  --muted: #96a1b2;
+  --rule: #262e3c;
+  --rule-strong: #343e50;
+  --accent: #8099ff;
+  --accent-ink: #0b1030;
+  --accent-soft: #1b2448;
+  --accent-hover: #9aaeff;
+  --leaf: #45c98c;
+  --leaf-soft: #12291f;
+  --marigold: #f0a63a;
+  --marigold-soft: #2d2212;
+  --violet: #a990ff;
+  --violet-soft: #221c3d;
+  --teal: #43c4cf;
+  --danger: #f07a70;
+  --danger-soft: #2d1716;
+  --shadow-pop: 0 18px 50px -12px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .4);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 420;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+h1, h2, h3 { font-stretch: 112%; font-weight: 640; letter-spacing: -0.005em; line-height: 1.2; margin: 0; }
+a { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+a:hover { text-decoration-color: var(--accent); }
+.muted { color: var(--muted); }
+:focus-visible { outline: none; box-shadow: var(--focus); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--rule-strong); background: var(--surface); color: var(--ink);
+  padding: 7px 14px; border-radius: var(--r-sm); font: inherit; font-weight: 560; cursor: pointer;
+  transition: background-color .12s, border-color .12s;
+}
+.btn:hover { background: var(--raised); border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--ink-2); }
+.btn.quiet:hover { background: var(--accent-soft); color: var(--ink); }
+.btn.small { padding: 4px 10px; font-size: 13px; }
+.btn.danger { color: var(--danger); }
+.btn.danger:hover { background: var(--danger-soft); border-color: var(--danger); }
+.btn:disabled { opacity: .55; cursor: default; }
+
+.notice { border-radius: var(--r); padding: 10px 12px; font-size: 13px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.notice.warn { background: var(--marigold-soft); color: var(--ink); border: 1px solid color-mix(in srgb, var(--marigold) 40%, transparent); }
+.notice.error { background: var(--danger-soft); color: var(--danger); }
+
+.logo {
+  width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: var(--accent-ink);
+  display: inline-grid; place-items: center; font-weight: 760; font-size: 15px; font-stretch: 120%; flex: none;
+}
+
+/* Segmented theme switch */
+.seg { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 999px; padding: 2px; background: var(--surface); }
+.seg button {
+  border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 560;
+  padding: 3px 10px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+}
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.seg svg { width: 14px; height: 14px; }
+
+input, select, textarea, button { font-family: inherit; color: inherit; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

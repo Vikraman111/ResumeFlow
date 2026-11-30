@@ -1,0 +1,84 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Acme Careers — Apply</title>
+<style>
+body{font-family:sans-serif;max-width:760px;margin:20px auto}.q{margin:14px 0}.lbl{font-weight:600;margin-bottom:4px}
+input,textarea{width:100%;padding:6px}.combo{position:relative}.lb{position:absolute;background:#fff;border:1px solid #ccc;width:100%;z-index:5}
+.lb div,.lb li{padding:4px 8px;cursor:pointer;list-style:none}.step2{display:none}.step2.on{display:block}
+</style></head>
+<body>
+<h1>Acme — Backend Engineer</h1>
+<div id="step1">
+  <div class="q"><div class="lbl" id="l-fn">First name</div><input aria-labelledby="l-fn" data-ctl="firstName"></div>
+  <div class="q"><div class="lbl" id="l-ln">Last name</div><input aria-labelledby="l-ln" data-ctl="lastName"></div>
+  <div class="q"><rf-text-field label="Phone"></rf-text-field></div>
+
+  <div class="q"><div class="lbl" id="l-loc">Location (City)</div>
+    <div class="combo"><input id="loc" role="combobox" aria-autocomplete="list" aria-controls="loc-lb" aria-labelledby="l-loc" autocomplete="off">
+      <div class="single-value" id="loc-val"></div>
+      <div class="lb" id="loc-lb" role="listbox" hidden></div></div></div>
+
+  <div class="q"><div class="lbl" id="l-src">How did you hear about us?</div>
+    <button type="button" id="src" aria-haspopup="listbox" aria-labelledby="l-src">Select One</button>
+    <ul class="lb" id="src-lb" role="listbox" hidden><li role="option">Naukri</li><li role="option">LinkedIn</li><li role="option">Employee Referral</li><li role="option">Other</li></ul></div>
+
+  <fieldset class="q"><legend>Are you willing to relocate?</legend>
+    <label><input type="radio" name="reloc" value="yes"> Yes</label><label><input type="radio" name="reloc" value="no"> No</label></fieldset>
+
+  <fieldset class="q"><legend>Preferred locations</legend>
+    <label><input type="checkbox" name="ploc" value="blr"> Bengaluru</label><label><input type="checkbox" name="ploc" value="maa"> Chennai</label>
+    <label><input type="checkbox" name="ploc" value="hyd"> Hyderabad</label><label><input type="checkbox" name="ploc" value="pnq"> Pune</label></fieldset>
+
+  <div class="q"><label for="why">Why do you want to join Acme?</label><textarea id="why" maxlength="400"></textarea></div>
+  <div class="q"><label for="bond">Are you comfortable with a 2 year service agreement?</label>
+    <select id="bond"><option value="">Select</option><option>Yes</option><option>No</option></select></div>
+  <button type="button" id="next">Next</button>
+</div>
+<div class="step2" id="step2">
+  <h2>Compensation</h2>
+  <div class="q"><label for="ectc">Expected CTC (in Lakhs per annum)</label><input id="ectc" type="number"></div>
+  <div class="q"><label for="np">Notice period (in days)</label><input id="np" type="number"></div>
+</div>
+<iframe id="frame" style="width:100%;height:260px;border:1px solid #ccc"></iframe>
+
+<script>
+// Minimal "controlled input" framework: state only changes through input events and is
+// written back to the DOM on every render, like React. Values set without events are lost.
+const state = {};
+document.querySelectorAll('[data-ctl]').forEach((el) => {
+  el.addEventListener('input', (e) => { state[el.dataset.ctl] = e.target.value; });
+});
+setInterval(() => document.querySelectorAll('[data-ctl]').forEach((el) => { const v = state[el.dataset.ctl] || ''; if (el.value !== v) el.value = v; }), 200);
+window.__state = state;
+
+// Shadow DOM web component
+customElements.define('rf-text-field', class extends HTMLElement {
+  connectedCallback() {
+    const r = this.attachShadow({ mode: 'open' });
+    r.innerHTML = '<label for="i" style="font-weight:600">' + this.getAttribute('label') + '</label><input id="i" type="tel" style="width:100%;padding:6px">';
+  }
+});
+
+// react-select-like combobox
+const cities = ['Bengaluru', 'Chennai', 'Coimbatore', 'Hyderabad', 'Mumbai', 'Pune'];
+const loc = document.getElementById('loc'), lb = document.getElementById('loc-lb');
+function renderLb(q) {
+  lb.innerHTML = '';
+  cities.filter((c) => c.toLowerCase().includes(q.toLowerCase())).forEach((c, i) => {
+    const o = document.createElement('div'); o.setAttribute('role', 'option'); o.id = 'loc-option-' + i; o.textContent = c;
+    o.addEventListener('click', () => { document.getElementById('loc-val').textContent = c; window.__locPicked = c; loc.value = ''; lb.hidden = true; });
+    lb.appendChild(o);
+  });
+  lb.hidden = false;
+}
+loc.addEventListener('input', () => setTimeout(() => renderLb(loc.value), 150)); // async like a real API
+loc.addEventListener('mousedown', () => renderLb(''));
+
+// Workday-like button dropdown
+const src = document.getElementById('src'), srcLb = document.getElementById('src-lb');
+src.addEventListener('click', () => { setTimeout(() => { srcLb.hidden = false; }, 100); });
+srcLb.querySelectorAll('[role=option]').forEach((o) => o.addEventListener('click', () => { src.textContent = o.textContent; window.__src = o.textContent; srcLb.hidden = true; }));
+
+document.getElementById('next').addEventListener('click', () => { document.getElementById('step1').style.display = 'none'; document.getElementById('step2').classList.add('on'); });
+document.getElementById('frame').src = 'http://127.0.0.1:' + new URLSearchParams(location.search).get('fp') + '/iframe.html';
+</script>
+</body></html>
