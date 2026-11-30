@@ -1,464 +1,116 @@
-# ResumeFlow - AI-Powered Job Application Form Filler
+# ResumeFlow: job application autofill for India
 
-![ResumeFlow Logo](icons/icon-128.png)
+Fill once, apply everywhere. ResumeFlow is a Chrome and Firefox extension that fills job application forms from a profile you keep in its settings page. It works on Naukri-style portals, Workday, Greenhouse, Lever, Darwinbox/Keka-style Angular forms, campus portals and company career pages.
 
-**ResumeFlow** is a browser extension that automatically fills job application forms using your resume data and AI intelligence. Save hours on repetitive form filling and apply to more jobs in less time.
+- **Set up in a minute.** Drop in your resume PDF. ResumeFlow reads it, either on your computer or with AI, and fills your profile. It also attaches the PDF to every "upload resume" field.
+- **Works without AI.** Rules fill most fields:
+  - name, contact and address
+  - Class 10, Class 12, UG and PG marks
+  - CTC and its ranges, notice period and experience
+  - skills and the usual screening questions
 
-## Features
+  Values are formatted the way each form expects (DD/MM/YYYY or a date picker, ₹ or LPA, +91 or 10 digits, "6–10 Lakhs" dropdowns).
+- **Handles real-world forms:**
+  - several work-history and education blocks; it presses "Add another" for extra jobs
+  - Day/Month/Year date boxes and read-only date pickers
+  - custom dropdowns, iframes and shadow DOM
+  - React, Angular and Vue forms
+  - multi-step forms: new steps fill automatically
+- **AI only for leftovers.** Open questions ("Why do you want to join us?") go to the provider you choose, together with the job description from the page, in one request per form. Supported: Groq, OpenAI, Anthropic (Claude), OpenRouter, Gemini, or a model on your own laptop (Ollama, LM Studio, any OpenAI-compatible server).
+- **Learns your answers.** Answer a question once and press **Save answers**. Similar questions on other sites get that answer from then on.
+- **Tracks your applications.** Every form you fill is logged with company, role and date. Set the status (Applied, Interview, Offer…) and export to CSV.
+- **You stay in control:**
+  - it never overwrites what's already filled
+  - it never touches password, OTP, Aadhaar, PAN or bank fields
+  - it never clicks Submit
+  - it highlights every change and offers undo
+- **Light, dark or system theme**, across the popup, settings and the on-page panel.
+- **Private.** Everything is stored only in your browser. Category, PwD status, date of birth, parents' names, address, phone and email are never sent with form questions.
 
-✨ **Intelligent Form Filling**
-- Automatically detects and fills form fields from your resume
-- Uses Groq AI to intelligently map fields to your data
-- Supports text inputs, textareas, selects, checkboxes, and more
-- Works on Salesforce, LinkedIn, ApplicantTracking Systems, and more
+## Install (load unpacked)
 
-🎯 **Comprehensive Field Support**
-- Personal Information (Name, Email, Phone, Address)
-- Location Fields (City, State, Zip, Country)
-- Skills & Expertise
-- Education & Work Experience
-- Languages & Certifications
-- Salary & CTC (Cost to Company)
-- Custom fields with AI inference
-
-🔒 **Privacy & Security**
-- Your data stays local — only sent to Groq for intelligent mapping
-- Aadhar numbers and sensitive fields excluded
-- No tracking or analytics
-- Open source for transparency
-
-⚡ **Fast & Reliable**
-- Works eod (end-of-day) consistently
-- Fallback support for multiple AI models
-- Clear visual feedback on filled/unfilled fields
-- Manual confirmation option for uncertain matches
-
-## Installation
-
-### For Chrome/Chromium
-1. **Download the extension:**
-   - Go to [Releases](https://github.com/vikraman111/ResumeFlow-Extension/releases)
-   - Download `ResumeFlow.zip`
-   - Extract to any folder
-
-2. **Load in Chrome:**
-   - Open Chrome and go to `chrome://extensions/`
-   - Enable **Developer Mode** (top right toggle)
-   - Click **Load unpacked**
-   - Select the extracted `resumeflow` folder
-   - Confirm the extension appears in your extensions list
-
-3. **Configure:**
-   - Click the ResumeFlow icon in your toolbar
-   - Click **Settings**
-   - Go to [console.groq.com](https://console.groq.com) (free account)
-   - Copy your API key
-   - Paste into ResumeFlow Settings
-   - Click **Test API Key** to verify
-
-### For Firefox
-1. **Download the extension:**
-   - Go to [Releases](https://github.com/vikraman111/ResumeFlow-Extension/releases)
-   - Download `ResumeFlow.zip`
-   - Extract to any folder
-
-2. **Load in Firefox:**
-   - Open Firefox and go to `about:debugging#/runtime/this-firefox`
-   - Click **Load Temporary Add-on**
-   - Navigate to the extracted `resumeflow` folder
-   - Select `manifest.json`
-   - Confirm the extension appears
-
-3. **Configure:**
-   - Same as Chrome (see above)
-   - **Note:** Temporary add-ons unload on Firefox restart. For permanent installation, wait for official Firefox Store listing.
-
-### Development Setup
 ```bash
-# Clone the repository
-git clone https://github.com/vikraman111/ResumeFlow-Extension.git
-cd ResumeFlow-Extension
-
-# No build required — ready to use!
-# Just load the `resumeflow` folder as an unpacked extension
+npm run build
 ```
 
-## Usage Guide
+This creates `dist/chrome` and `dist/firefox`. It needs Node 18+ and has no runtime dependencies.
 
-### Step 1: Fill Your Resume
-1. Click the ResumeFlow icon in your toolbar
-2. Click **Resume Data**
-3. Fill in your:
-   - **Personal Information:** Name, email, phone, address, city, state, zip, country
-   - **Education:** Schools, degrees, fields, GPA/percentage, graduation year
-   - **Experience:** Companies, titles, locations, start/end dates, descriptions
-   - **Skills:** Languages, technical skills, tools
-   - **Languages & Certifications:** List your languages and any certifications
-   - **Additional Info:** CTC, notice period, category, PWD status, work authorization
-4. Click **Save Resume**
+**Chrome / Edge / Brave:** open `chrome://extensions`, turn on *Developer mode*, click *Load unpacked* and choose `dist/chrome`.
 
-### Step 2: Use On Job Applications
-1. **Navigate to a job application form** on any website (LinkedIn, Indeed, company websites, ATS platforms)
-2. **Click the ResumeFlow icon** → **Fill Form**
-3. **Wait for the magic:**
-   - ResumeFlow scans all form fields
-   - Sends data to Groq AI for intelligent mapping
-   - Fills matched fields automatically
-   - Highlights unfilled fields for manual entry
+**Firefox 140+:** open `about:debugging#/runtime/this-firefox`, click *Load Temporary Add-on…* and pick `dist/firefox/manifest.json`. Temporary add-ons are removed when Firefox restarts. For a permanent install, sign the zip from `npm run package` at addons.mozilla.org; it can be unlisted and private. Firefox asks for your OK before any profile data goes to an online AI provider.
 
-### Step 3: Review & Submit
-- ✅ **Green fields** = Auto-filled with high confidence
-- 🟡 **Yellow fields** = Need manual confirmation (click to review)
-- ⚪ **White fields** = Couldn't be mapped (requires manual entry)
-- **Submit** your application!
+The settings page opens after install with a four-step checklist. Data from ResumeFlow v2, including a Groq key, is migrated automatically.
 
-### Advanced Features
+## Use
 
-**"Clear Fills" Button**
-- Clears all previously filled values from the current form
-- Useful if you made a mistake and want to re-fill
+1. **Settings:** add your resume, check the profile (fields marked *asked often* matter most), and optionally choose an AI helper.
+2. **Open a job application** and click the ResumeFlow button → **Autofill this page**, or press **Alt+Shift+F**.
+3. **Review the panel** (bottom right):
+   - **Needs you** lists questions it couldn't answer. Click one to jump to it.
+   - **Filled** shows each value and where it came from. ↺ undoes one field; **Undo all** undoes everything.
+4. Press **Next** on the site and the new step fills by itself. **Fill again** is there if you need it.
+5. **Save answers** remembers what you typed. **Report form** saves the form's field labels (never your answers) when something wasn't filled well. Find and export reports in Settings → Form reports.
 
-**Settings Panel**
-- **API Key:** Groq API key for AI intelligence
-- **Test API Key:** Verify your key works
-- **Auto-fill *(coming soon)*** : Auto-fill when form loads
-- **Show Confirmation *(coming soon)*** : Always ask before filling uncertain matches
+Highlight colours: green = your profile, teal = saved answer, violet = AI, amber = needs you.
 
-## How It Works
+## AI helpers
+
+All optional. Pick one in **Settings → AI helper**, then press **Test connection**. **Load models** lists what your key or local server offers, so a retired default model never blocks you.
+
+| Provider | Key | Notes |
+|---|---|---|
+| Groq | [console.groq.com/keys](https://console.groq.com/keys) | Free tier, fast |
+| OpenAI | [platform.openai.com](https://platform.openai.com/api-keys) | |
+| Anthropic (Claude) | [console.anthropic.com](https://console.anthropic.com/settings/keys) | Default `claude-opus-5-5`; `claude-haiku-5-5` is much cheaper |
+| OpenRouter | [openrouter.ai/keys](https://openrouter.ai/keys) | Many models, one key |
+| Google Gemini | [aistudio.google.com](https://aistudio.google.com/apikey) | |
+| Ollama / LM Studio | none | On your laptop; see [docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md) |
+| Custom | optional | Any OpenAI-compatible `/v1` server |
+
+## How filling works
 
 ```
-1. Form Scanning
-   └─> Extension finds all fillable fields (input, textarea, select, etc.)
-   
-2. Field Detection
-   └─> Extracts labels, names, IDs, placeholders for each field
-   
-3. Deterministic Matching (No AI needed for these)
-   ├─> Matches address fields (Street, City, State, Zip, Country)
-   ├─> Matches contact info (Email, Phone, Name)
-   └─> Matches skills with exact pattern matching
-   
-4. AI Intelligence (Groq LLM)
-   └─> For remaining fields, uses context to infer:
-       • Education mapping (SSC, HSC, UG, PG percentages)
-       • CTC/Salary fields
-       • Custom fields with context
-       • Generated responses (cover letters, "why join" fields)
-       
-5. Merge & Validate
-   ├─> Deterministic matches override AI
-   ├─> Removes placeholder text from user fields
-   └─> Only fills with actual data (never guesses)
-       
-6. Form Filling
-   └─> Applies to UI with visual feedback
+scan page, iframes and shadow DOM
+  → rules: label / name / framework attributes / autocomplete / section heading → profile value, formatted for the field
+           repeated blocks numbered in page order (job 1, job 2…; highest degree first)
+  → saved answers for similar question text
+  → AI, one batched request with the job description, only for real questions still open
+  → anything left goes to "Needs you"
+  → more jobs/degrees than blocks? press "Add another" and repeat
+  → watch the page: new steps of the same form are filled as they appear
 ```
 
-## Field Mapping Reference
+## Develop
 
-### Address Fields (Automatically Matched)
-| Form Field | Maps To | Example |
-|---|---|---|
-| Street / Address | address | "123 Main St, Apt 4B" |
-| City / Town | city | "Chennai" |
-| State / Province | state | "Tamil Nadu" |
-| Zip / Postal / PIN Code | pinCode | "600089" |
-| Country | country | "India" |
+```
+src/
+  common/   api.js · profile.js (schema, storage, migration, theme) · providers.js (AI) · resume-parse.js (offline reader)
+            theme.js · theme-boot.js · ui.css (design tokens)
+  content/  matcher.js (pure matching logic) · dom.js (scan + fill) · panel.js (on-page UI) · main.js (pipeline)
+  background/background.js   injection, AI calls, resume parsing, application log, form reports, shortcut
+  popup/ · options/ · vendor/ (PDF.js, Apache-2.0) · fonts/ (Anek Latin by Ek Type, OFL)
+scripts/build.mjs           dist/chrome (MV3 service worker) and dist/firefox (MV3 event page)
+tests/unit/                 node --test, no browser
+tests/e2e/run.mjs           real extension in Playwright Chromium against tests/fixtures/*.html
+tests/e2e/firefox.mjs       real extension in Firefox through WebDriver BiDi
+```
 
-### Contact Fields (Automatically Matched)
-| Form Field | Maps To | Example |
-|---|---|---|
-| First Name | firstName | "Vikraman" |
-| Last Name | lastName | "SP" |
-| Email | email | "s.p.vikraman@example.com" |
-| Phone / Mobile | phone | "9876543210" |
-| Alt Phone | altPhone | "9123456789" |
-
-### Skills & Expertise (Automatically Matched)
-| Form Field | Maps To | Example |
-|---|---|---|
-| Skills | skills | "Java, React, Node.js, AWS" |
-| Languages | languages | "English, Hindi, Tamil" |
-
-### Complex Fields (AI Matched)
-| Form Field | Maps To | Example |
-|---|---|---|
-| 10th Marks / SSC % | sscPercentage | "85" |
-| 12th Marks / HSC % | hscPercentage | "92" |
-| UG Percentage / CGPA | ugPercentage | "8.5" |
-| PG Percentage / CGPA | pgPercentage | "9.0" |
-| Current CTC | ctcCurrent | "18 LPA" |
-| Expected CTC | ctcExpected | "25 LPA" |
-| Notice Period | noticePeriod | "30 days" |
-| Work Authorization | workAuthorization | "Indian Citizen" |
-| Category | category | "General / OBC / SC / ST" |
-| PWD Status | differentlyAbled | "Yes / No" |
-
-### Generated Fields (AI Generated)
-| Form Field | Generated From |
-|---|---|
-| Cover Letter | Summary + Skills |
-| Why Join This Company | Summary + Company context |
-| About You | Professional summary |
-
-## Supported Form Types
-
-✅ **Text Inputs** — All text fields, emails, numbers, dates
-✅ **Textareas** — Long form fields (cover letters, descriptions)
-✅ **Select Dropdowns** — Location, category, experience dropdowns
-✅ **Checkboxes** — Terms of service, consent checkboxes
-✅ **Radio Buttons** — Gender, employment type selections
-✅ **Compound Forms** — Salesforce, Workday, SAP, BambooHR
-
-❌ **Excluded Fields**
-- File uploads (privacy)
-- CAPTCHA (security)
-- Aadhar numbers (privacy)
-- Custom verification fields
-
-## Troubleshooting
-
-### Fields Not Filling
-**Problem:** Form fields remain empty after clicking "Fill Form"
-
-**Solutions:**
-1. Ensure your resume has complete data (no empty fields)
-2. Check Groq API key is valid (Settings → Test API Key)
-3. Try refreshing the page and filling again
-4. Some forms require accepting terms before filling — do that first
-
-### "Invalid API Key" Error
-**Problem:** API key rejected by Groq
-
-**Solutions:**
-1. Go to [console.groq.com](https://console.groq.com)
-2. Create a free account
-3. Copy your API key from the dashboard
-4. Paste fresh key in ResumeFlow Settings
-5. Click "Test API Key" to verify
-
-### Certain Fields Still Unfilled
-**Problem:** Complex or custom fields not auto-filled
-
-**Solutions:**
-1. These require context the AI needs to infer
-2. Confirmation panel appears — review and accept suggested value
-3. Or manually fill with your data (quick 10 seconds)
-
-### Extension Not Loading (Firefox Only)
-**Problem:** Extension disappeared after restart
-
-**Solution:**
-- Firefox temporary add-ons unload on restart
-- Go to `about:debugging#/runtime/this-firefox` and reload
-
-### Address Fields Not Mapping (ZIP, City, State)
-**Problem:** Location fields show "unmapped" or stay empty
-
-**Solutions:**
-1. Ensure your resume profile has complete address:
-   - Street address
-   - City
-   - State/Province
-   - Postal/ZIP code
-   - Country
-2. Check form field labels are clear (not abbreviated)
-3. Try re-filling the form
-
-**Pro Tip:** The extension uses deterministic matching for address fields — exact labels matter. If form says "Postal Code", resume must have pinCode filled.
-
-## API Key Setup (Groq)
-
-Groq provides **free tier** with generous limits:
-
-1. Go to [console.groq.com](https://console.groq.com)
-2. Sign up with email
-3. Click **API Keys** in dashboard
-4. Click **Create API Key**
-5. Copy the key
-6. Paste into ResumeFlow Settings
-7. Click **Test API Key** ✓
-
-**Free tier includes:**
-- 20K tokens/minute on `llama-3.1-8b-instant`
-- 6K tokens/minute on `llama3-8b-8192`
-- Perfect for form filling (50-500 tokens per form)
-
-## Privacy & Security
-
-🔒 **Your data is safe:**
-- Only your resume + form field labels sent to Groq
-- Form values NOT sent to any external server
-- Sensitive fields (Aadhar) always skipped
-- No analytics, no tracking, no selling data
-- Extension runs entirely in your browser
-- Full source code available for audit
-
-## Download & Installation
-
-### Option 1: Quick Install (Recommended)
-1. Download `ResumeFlow.zip` from [Releases](https://github.com/vikraman111/ResumeFlow-Extension/releases)
-2. Extract anywhere
-3. Follow Chrome/Firefox setup above
-4. Done! ✓
-
-### Option 2: Clone from GitHub
 ```bash
-git clone https://github.com/vikraman111/ResumeFlow-Extension.git
-cd ResumeFlow-Extension
-# Load the 'resumeflow' folder as unpacked extension
+npm test                         # unit tests
+npm run test:e2e                 # Chromium (one-time: npm i && npx playwright install chromium)
+npx @puppeteer/browsers install firefox@stable
+FIREFOX_BIN=/path/to/firefox npm run test:firefox
+npm run package                  # dist/resumeflow-{chrome,firefox}-<version>.zip
 ```
 
-### Option 3: Build & Package
-```bash
-# Coming soon: npm package for automated setup
-# For now, manual folder loading works perfectly
-```
+To teach ResumeFlow a new kind of field, add a rule to `RULES` in `src/content/matcher.js` (and to `resolve()` if it needs formatting), then add a case to `tests/unit/classify.test.mjs`. Field reports exported from Settings → Form reports are the easiest way to find what's missing. New profile fields only need adding to `SECTIONS` in `src/common/profile.js`, because the settings form is generated from it.
 
-## For Developers
+## Limits
 
-### Project Structure
-```
-resumeflow/
-├── manifest.json           # Extension configuration
-├── background/
-│   └── background.js       # Background service worker
-│                           # - API calls to Groq
-│                           # - Field mapping logic
-│                           # - Deterministic matchers
-├── content/
-│   ├── content.js         # Runs on every page
-│   │                       # - Scans form fields
-│   │                       # - Fills detected fields
-│   │                       # - Shows UI feedback
-│   └── content.css        # Styling for highlights
-├── popup/
-│   ├── popup.html         # Popup UI
-│   ├── popup.js           # Popup logic
-│   └── popup.css          # Popup styling
-├── options/
-│   ├── options.html       # Settings page
-│   ├── options.js         # Settings logic
-│   └── options.css        # Settings styling
-├── icons/
-│   ├── icon-16.png       # 16x16 icon
-│   ├── icon-48.png       # 48x48 icon
-│   └── icon-128.png      # 128x128 icon
-└── README.md             # This file
-```
-
-### Tech Stack
-- **Manifest V2** — Firefox & older Chrome compatibility
-- **Vanilla JavaScript** — No frameworks, lightweight
-- **Groq API** — Fast AI inference for form mapping
-- **Chrome Storage API** — Secure local data persistence
-- **Zero dependencies** — Pure JavaScript + browser APIs
-
-### Contributing
-Contributions welcome! Please:
-1. Fork the repository
-2. Create a feature branch
-3. Test thoroughly (Chrome & Firefox)
-4. Submit pull request with details
-
-## Supported Browsers
-
-| Browser | Support | Notes |
-|---------|---------|-------|
-| Chrome | ✅ Full | v90+, stable & Chromium-based |
-| Firefox | ✅ Full | v60+, temporary add-on (reload after restart) |
-| Edge | ✅ Full | Uses Chromium, same as Chrome |
-| Safari | 🔄 Partial | Requires adapting code to Safari WebExtensions |
-| Opera | ✅ Full | Built on Chromium |
-
-## FAQ
-
-**Q: Is it safe?**
-A: Yes! Open source, no tracking, your data stays local. See Privacy & Security section.
-
-**Q: Will it work on all websites?**
-A: Most job application portals (LinkedIn, Indeed, company websites) — yes. Forms with heavy JavaScript frameworks may need manual tweaking.
-
-**Q: Does it fill PDFs / custom forms?**
-A: Not yet. Currently browser-based forms only. PDF support coming soon.
-
-**Q: How many forms can I fill?**
-A: Unlimited! Groq free tier handles 100+ forms/day easily.
-
-**Q: Can I use it without Groq API?**
-A: No, AI mapping requires Groq. But deterministic fields (address, contact, skills) work without API in future updates.
-
-**Q: What if a form field is misspelled/weird?**
-A: The confirmation panel shows up. You can review and accept/reject the suggestion.
-
-## Roadmap
-
-- [ ] Offline deterministic matching (no API for basic fields)
-- [ ] Auto-fill option (fill on form detect)
-- [ ] Cover letter AI generation
-- [ ] PDF form support
-- [ ] Multiple resume profiles
-- [ ] Form history & analytics
-- [ ] Sync resume across devices
-- [ ] Claude/OpenAI backend support
-- [ ] Dark mode
-- [ ] Safari support
-
-## Bug Reports & Feedback
-
-Found a bug? Have a feature idea? **Please report it:**
-
-📧 **Email:** s.p.vikraman0404@gmail.com
-- Include form URL if bug is form-specific
-- Describe what should happen vs what actually happened
-- Include your browser & extension version
-
-🐛 **GitHub Issues:** [Create an issue](https://github.com/vikraman111/ResumeFlow-Extension/issues)
-- Label as `bug`, `feature-request`, or `documentation`
-- Include browser console errors (F12 → Console tab)
-
-## Credits & Attribution
-
-**CreatedBy:** [Vikraman SP](https://github.com/vikraman111)
-
-**GitHub:** [github.com/vikraman111](https://github.com/vikraman111)
-
-**LinkedIn:** [linkedin.com/in/vikraman-sp](https://www.linkedin.com/in/vikraman-sp/)
-
-**Email:** s.p.vikraman0404@gmail.com
+- CAPTCHAs, logins, OTPs and declarations are always left to you, and ResumeFlow never submits.
+- Very unusual widgets (canvas-drawn forms, image pickers) end up under *Needs you*. Saved answers cover them the next time.
+- Only PDFs can be read for profile import. Scanned (image-only) PDFs have no text to read.
 
 ## License
 
-This project is **open source** under the MIT License. Feel free to:
-- ✅ Use commercially
-- ✅ Modify and distribute
-- ✅ Use in private programs
-- ❌ Claim ownership
-- ❌ Remove attribution
-
-See [LICENSE](LICENSE) for full terms.
-
-## Changelog
-
-### v2.0.0 (Current)
-✅ Fixed location field mapping (City, State, Zip, Country)
-✅ Improved skills matching with comma separation
-✅ Removed "unmapped" placeholder from user fields
-✅ Comprehensive deterministic field matchers
-✅ Robust regex escaping for pattern matching
-✅ Production-ready code quality
-✅ Full README with Chrome & Firefox setup
-
-### v1.0.0 (Initial Release)
-- Basic form filling
-- Groq API integration
-- Resume storage
-- Settings panel
-
----
-
-**Made with ❤️ for job seekers. Apply faster, apply smarter.**
-
-**Questions?** Email s.p.vikraman0404@gmail.com or create a GitHub issue.
-
-**Star ⭐ the repo if you found it helpful!**
+MIT. Bundled: PDF.js (Apache-2.0), Anek Latin font (SIL OFL 1.1).

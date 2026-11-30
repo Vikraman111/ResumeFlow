@@ -1,0 +1,58 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Apply — Classic Indian portal</title>
+<style>body{font-family:sans-serif;max-width:760px;margin:20px auto}label{display:block;margin-top:10px;font-weight:600}input,select,textarea{width:100%;padding:6px}</style></head>
+<body>
+<h1>Software Engineer — Application</h1>
+<form id="f">
+  <h2>Personal Details</h2>
+  <label for="fullname">Full Name *</label><input id="fullname" name="fullname" required>
+  <label for="email">Email ID *</label><input id="email" name="email" type="email" required>
+  <label for="mobile">Mobile Number *</label><input id="mobile" name="mobile" maxlength="10">
+  <label for="dob">Date of Birth</label><input id="dob" name="dob" placeholder="DD/MM/YYYY">
+  <div><span>Gender</span>
+    <label><input type="radio" name="gender" value="M"> Male</label>
+    <label><input type="radio" name="gender" value="F"> Female</label>
+    <label><input type="radio" name="gender" value="O"> Other</label>
+  </div>
+  <label for="marital">Marital Status</label>
+  <select id="marital"><option value="">Select</option><option>Unmarried</option><option>Married</option></select>
+  <label for="cat">Category</label>
+  <select id="cat"><option value="">--Select--</option><option value="1">GEN</option><option value="2">OBC-NCL</option><option value="3">SC</option><option value="4">ST</option><option value="5">EWS</option></select>
+  <label for="pwd">Create Password</label><input id="pwd" type="password" name="password">
+  <label for="aadhaar">Aadhaar Number</label><input id="aadhaar" name="aadhaar">
+
+  <h2>Address</h2>
+  <label for="addr">Current Address</label><textarea id="addr" name="address"></textarea>
+  <label for="city">City</label><input id="city" name="city">
+  <label for="state">State</label>
+  <select id="state" name="state"><option value="">Select State</option><option value="KA">Karnataka</option><option value="TN">Tamil Nadu</option><option value="KL">Kerala</option></select>
+  <label for="pin">Pincode</label><input id="pin" name="pincode" type="tel">
+  <label><input type="checkbox" id="same" name="sameaddr"> Permanent address same as current address</label>
+
+  <h2>Education</h2>
+  <h3>Class X</h3>
+  <label for="x_board">Board</label><select id="x_board"><option value="">Select</option><option>CBSE</option><option>ICSE</option><option>State Board</option></select>
+  <label for="x_pct">Percentage</label><input id="x_pct" name="x_pct">
+  <h3>Class XII</h3>
+  <label for="xii_board">Board</label><input id="xii_board" name="xii_board">
+  <label for="xii_pct">Percentage</label><input id="xii_pct" name="xii_pct">
+  <h3>Graduation</h3>
+  <label for="deg">Degree</label><select id="deg"><option value="">Select</option><option>B.Tech</option><option>B.E</option><option>BCA</option><option>B.Sc</option></select>
+  <label for="branch">Branch / Specialization</label><input id="branch">
+  <label for="college">College Name</label><input id="college">
+  <label for="cgpa">CGPA</label><input id="cgpa">
+  <label for="yop">Year of Passing</label><select id="yop"><option value="">Year</option><option>2020</option><option>2021</option><option>2022</option><option>2023</option></select>
+
+  <h2>Professional Details</h2>
+  <label for="exp_y">Total Experience (Years)</label><select id="exp_y"><option value="">Years</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+  <label for="exp_m">Total Experience (Months)</label><select id="exp_m"><option value="">Months</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option></select>
+  <label for="cctc">Current CTC</label><select id="cctc"><option value="">Select</option><option>0-3 Lakhs</option><option>3-6 Lakhs</option><option>6-10 Lakhs</option><option>10+ Lakhs</option></select>
+  <label for="ectc">Expected CTC (LPA)</label><input id="ectc">
+  <label for="notice">Notice Period</label><select id="notice"><option value="">Select</option><option>Immediate</option><option>15 Days or less</option><option>1 Month</option><option>2 Months</option><option>3 Months</option></select>
+  <label for="skills">Key Skills</label><input id="skills">
+  <label for="ref">Referral code</label><input id="ref" value="KEEP-ME">
+  <label for="resume">Upload Resume</label><input id="resume" type="file" accept=".pdf,.doc,.docx">
+  <label for="why">Why should we hire you?</label><textarea id="why"></textarea>
+  <button type="submit">Submit</button>
+</form>
+</body></html>
