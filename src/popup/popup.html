@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ResumeFlow</title>
+  <link rel="stylesheet" href="../common/ui.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo">R</span><span>ResumeFlow</span></div>
+    <button class="icon-btn" id="open-settings" title="Settings" aria-label="Open settings">⚙</button>
+  </header>
+
+  <div id="perm" class="notice warn" hidden>
+    <div>ResumeFlow needs permission to read and fill forms on websites.</div>
+    <button class="btn small" id="grant">Allow on all sites</button>
+  </div>
+
+  <section class="card profile">
+    <div class="who">
+      <div class="avatar" id="avatar">?</div>
+      <div class="who-txt">
+        <div class="name" id="name">No profile yet</div>
+        <div class="muted" id="email">Add your details in Settings</div>
+      </div>
+    </div>
+    <div class="meter"><div class="meter-fill" id="meter"></div></div>
+    <div class="meter-row"><span class="muted" id="meter-txt">Profile 0% complete</span><a href="#" id="complete">Complete profile →</a></div>
+    <div class="missing muted" id="missing"></div>
+  </section>
+
+  <button class="fill" id="fill"><span class="fill-ico">⚡</span><span id="fill-txt">Autofill this page</span></button>
+  <div class="shortcut muted" id="shortcut"></div>
+
+  <div id="result" class="result" hidden></div>
+
+  <section class="card ai-row">
+    <div>
+      <div class="ai-label">AI for open-ended questions</div>
+      <div class="muted" id="ai-status">Off</div>
+    </div>
+    <a href="#" id="ai-change">Change</a>
+  </section>
+
+  <footer class="foot">
+    <a href="#" id="clear">Clear highlights</a>
+    <span class="muted" id="answers-count"></span>
+  </footer>
+
+  <script src="../common/api.js"></script>
+  <script src="../common/profile.js"></script>
+  <script src="../common/providers.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
