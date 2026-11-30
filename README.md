@@ -2,6 +2,12 @@
 
 Fill once, apply everywhere. ResumeFlow is a Chrome and Firefox extension that fills job application forms from a profile you keep in its settings page. It works on Naukri-style portals, Workday, Greenhouse, Lever, Darwinbox/Keka-style Angular forms, campus portals and company career pages.
 
+| Popup | Review panel on a form | Settings |
+|---|---|---|
+| ![Popup](docs/images/popup-light.png) | ![Review panel](docs/images/panel-dark.png) | ![Settings](docs/images/options-light.png) |
+
+**New here?** Follow [SETUP.md](SETUP.md). **Curious how it works?** See the diagrams in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 - **Set up in a minute.** Drop in your resume PDF. ResumeFlow reads it, either on your computer or with AI, and fills your profile. It also attaches the PDF to every "upload resume" field.
 - **Works without AI.** Rules fill most fields:
   - name, contact and address
@@ -28,6 +34,8 @@ Fill once, apply everywhere. ResumeFlow is a Chrome and Firefox extension that f
 - **Private.** Everything is stored only in your browser. Category, PwD status, date of birth, parents' names, address, phone and email are never sent with form questions.
 
 ## Install (load unpacked)
+
+Step-by-step version with pictures: [SETUP.md](SETUP.md).
 
 ```bash
 npm run build
@@ -68,6 +76,8 @@ All optional. Pick one in **Settings → AI helper**, then press **Test connecti
 | Custom | optional | Any OpenAI-compatible `/v1` server |
 
 ## How filling works
+
+The full visual tour, with sequence, pipeline, data and code-map diagrams, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ```
 scan page, iframes and shadow DOM
