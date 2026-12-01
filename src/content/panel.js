@@ -19,7 +19,8 @@
     '.panel{position:fixed;right:16px;bottom:16px;width:min(380px,calc(100vw - 32px));max-height:min(72vh,640px);display:flex;flex-direction:column;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);z-index:2147483646;font-size:13px;line-height:1.45;overflow:hidden}',
     '.panel.min{max-height:none;width:auto}',
     '.panel.min .body,.panel.min .foot,.panel.min .tabs,.panel.min .summary{display:none}',
-    '.head{display:flex;align-items:center;gap:9px;padding:11px 10px 11px 14px}',
+    '.head{display:flex;align-items:center;gap:9px;padding:11px 10px 11px 14px;cursor:move;user-select:none;touch-action:none}',
+    '.head .icon{cursor:pointer}',
     '.logo{width:22px;height:22px;border-radius:6px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-weight:800;font-size:12px;flex:none}',
     '.title{font-weight:650;font-size:14px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.icon{border:0;background:transparent;color:var(--muted);cursor:pointer;width:28px;height:28px;border-radius:7px;font-size:15px;line-height:1;display:grid;place-items:center}',
@@ -104,6 +105,44 @@
 
   // state: { items, stats, handlers:{fillAgain, saveAll, undo(item), save(item), focus(item), undoAll, report, close} }
   var current = null, tab = 'needs';
+  // Where the panel sits: bottom-right by default, the other side when it covers the field you are
+  // in, or wherever it was dragged to.
+  var side = 'right', pos = null, focusHooked = false;
+  function place(p) {
+    p.style.top = p.style.left = p.style.right = p.style.bottom = '';
+    if (pos) {
+      var w = p.offsetWidth || 380, hgt = p.offsetHeight || 200;
+      var x = Math.max(8, Math.min(pos.x, innerWidth - w - 8)), y = Math.max(8, Math.min(pos.y, innerHeight - hgt - 8));
+      p.style.left = x + 'px'; p.style.top = y + 'px'; p.style.right = 'auto'; p.style.bottom = 'auto';
+    } else if (side === 'left') { p.style.left = '16px'; p.style.right = 'auto'; }
+  }
+  function makeDraggable(p, head) {
+    head.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || e.target.closest('button')) return;
+      var r = p.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+      head.setPointerCapture(e.pointerId);
+      var move = function (ev) { pos = { x: ev.clientX - dx, y: ev.clientY - dy }; place(p); };
+      var up = function () { head.removeEventListener('pointermove', move); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up); };
+      head.addEventListener('pointermove', move); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
+      e.preventDefault();
+    });
+  }
+  function hookFocus() {
+    if (focusHooked) return;
+    focusHooked = true;
+    document.addEventListener('focusin', function (e) {
+      var p = root && root.querySelector('.panel');
+      var t = e.target;
+      if (!p || !t || !t.getBoundingClientRect || t.id === RF.dom.HOST_ID) return;
+      var a = t.getBoundingClientRect(), b = p.getBoundingClientRect();
+      var overlap = a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+      if (!overlap) return;
+      pos = null;
+      side = (a.left + a.right) / 2 > innerWidth / 2 ? 'left' : 'right';
+      place(p);
+    }, true);
+    addEventListener('resize', function () { var p = root && root.querySelector('.panel'); if (p) place(p); });
+  }
   function showPanel(state) {
     ensureHost();
     current = state;
@@ -134,6 +173,8 @@
     bClose.onclick = function () { h.close(); };
     head.appendChild(bMin); head.appendChild(bClose);
     p.appendChild(head);
+    makeDraggable(p, head);
+    hookFocus();
 
     if (!minimized) {
       var sum = el('div', 'summary');
@@ -206,6 +247,7 @@
       p.appendChild(foot);
     }
     wrap.appendChild(p);
+    place(p);
   }
 
   function closePanel() {

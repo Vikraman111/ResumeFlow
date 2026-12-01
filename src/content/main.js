@@ -22,6 +22,11 @@
       numeric = null;
       if (!values.length) return { ok: false };
     }
+    if (kind === 'text' && d.prompt) { // Workday-style "type, press Enter, pick" box
+      var list = values.length === 1 && d.multi ? String(values[0]).split(/\s*[,;]\s*/) : values;
+      var got = await D.fillPrompt(ref.el, list.filter(filled), d.multi);
+      return { ok: got.length > 0, shown: got.join(', ') };
+    }
     if (kind === 'text' || kind === 'textarea' || kind === 'date') {
       var v = values[0];
       if (!filled(v)) return { ok: false };
@@ -40,6 +45,7 @@
       var idx = M.matchOption(d.options, values, numeric);
       if (idx === -1) return { ok: false };
       D.selectOption(ref.el, idx);
+      if (ref.box && !(await D.syncWidget(ref, d.options[idx].text))) return { ok: false };
       return { ok: true, shown: d.options[idx].text };
     }
     if (kind === 'radio') {
@@ -152,12 +158,23 @@
     exp: /^\+?\s*add\b.*\b(experience|employment|job|position|work history|internship|company)\b|^\+?\s*add (another|more|new)\s*$/i,
     edu: /^\+?\s*add\b.*\b(education|qualification|degree|school)\b/i
   };
+  var HEAD_RE = {
+    exp: /work experience|employment|professional experience|work history|career history|internships?|^experience$/i,
+    edu: /education|academic|qualification/i
+  };
   function findAddButton(fam, anchorEl) {
     var cands = Array.prototype.filter.call(document.querySelectorAll('button, [role="button"], a'), function (b) {
-      if (b.closest('#' + D.HOST_ID) || b.disabled) return false;
-      var t = D.clean(((b.innerText || b.textContent || '') + ' ' + (b.getAttribute('aria-label') || '')).trim());
+      if (b.closest('#' + D.HOST_ID) || b.disabled || b.getAttribute('aria-disabled') === 'true') return false;
+      var own = D.clean(b.innerText || b.textContent || ''), aria = D.clean(b.getAttribute('aria-label') || '');
+      var t = D.clean((own + ' ' + aria).trim());
       if (!t || t.length > 60) return false;
-      if (!ADD_RE[fam].test(t) && !(/^\+?\s*add\s*$/i.test(D.clean(b.innerText || '')) && ADD_RE[fam].test(D.clean(b.getAttribute('aria-label') || '')))) return false;
+      var plainAdd = /^\+?\s*add\s*\+?$/i.test(own) || (!own && /^add$/i.test(aria));
+      // "Add" alone (Workday): accept when its aria-label or the section heading above it names the section
+      var underHeading = HEAD_RE[fam].test(D.sectionHeading(b) || '');
+      var ok = ADD_RE[fam].test(t) || (plainAdd && (ADD_RE[fam].test(aria) || underHeading));
+      if (!ok) return false;
+      // with no block to anchor on, a bare "Add another" could belong to anything
+      if (!anchorEl && /^\+?\s*add (another|more|new)\s*$/i.test(t) && !underHeading) return false;
       var r = b.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     });
@@ -328,19 +345,27 @@
     state.refs = Object.assign({}, state.refs, scanned.els);
     stats.filled = stats.profile + stats.saved + stats.ai + stats.resume;
 
-    // 6. More jobs / degrees in the profile than blocks on the form → click "Add another" and go again
-    if (settings.fill.addEntries !== false && depth < 6) {
+    // 6. More jobs / degrees in the profile than blocks on the form → click "Add" and go again.
+    // Also when the section has no block yet (Workday shows only an "Add" button at first).
+    if (settings.fill.addEntries !== false && depth < 14) {
+      // A click that produced no recognisable block is not repeated on this page (no runaway adding).
+      var tried = state.addFailed || (state.addFailed = {});
       var more = null;
       var expN = M.experienceEntries(P).length, eduN = M.filledLevels(P).length;
-      if (groups.exp >= 1 && expN > groups.exp) more = 'exp';
-      else if (groups.edu >= 1 && eduN > groups.edu) more = 'edu';
+      var levelEdu = all.some(function (w) { return /^edu\.(ssc|hsc|diploma|ug|pg)\./.test(w.key || ''); });
+      if (!tried.exp && expN > groups.exp) more = 'exp';
+      else if (!tried.edu && eduN > groups.edu && (groups.edu >= 1 || !levelEdu)) more = 'edu';
       if (more) {
-        var lastOfFam = all.filter(function (w) { return w.key && (more === 'exp' ? /^exp\./ : /^edu\.auto\./).test(w.key); }).sort(function (a, b) { return uidNum(b.d.uid) - uidNum(a.d.uid); })[0];
+        var famRe = more === 'exp' ? /^exp\./ : /^edu\.auto\./;
+        var famFields = all.filter(function (w) { return w.key && famRe.test(w.key); });
+        var lastOfFam = famFields.slice().sort(function (a, b) { return uidNum(b.d.uid) - uidNum(a.d.uid); })[0];
         var anchor = lastOfFam && (lastOfFam.ref.el || (lastOfFam.ref.members && lastOfFam.ref.members[0]));
         var btn = findAddButton(more, anchor);
         if (btn) {
           btn.click();
-          await D.sleep(800);
+          // wait for the new block to render; if nothing appears, don't click again
+          var grew = await waitForFamily(famRe, famFields.length, 5000);
+          if (!grew) tried[more] = true;
           var next = await fillInner({ top: opts.top, auto: true }, depth + 1);
           ['filled', 'profile', 'saved', 'ai', 'resume', 'needs', 'skippedExisting'].forEach(function (s) { stats[s] += next[s] || 0; });
           stats.fields = Math.max(stats.fields, next.fields || 0);
@@ -361,8 +386,23 @@
     return stats;
   }
 
+  function familyCount(re) {
+    var s = D.scan();
+    return s.descs.filter(function (d) { if (M.isSensitive(d) || d.kind === 'file') return false; var c = M.classify(d); return c && re.test(c.key); }).length;
+  }
+  async function waitForFamily(re, before, ms) {
+    var t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      await D.sleep(250);
+      if (familyCount(re) > before) { await D.sleep(400); return true; } // let the rest of the block render
+    }
+    return false;
+  }
+
   function afterTopFill(opts, stats, settings) {
     armAutoFill(settings);
+    // Fields that rendered while we were busy produce no new DOM changes later; look once more.
+    setTimeout(checkForNewFields, 1500);
     if (opts.top !== false && stats.filled && !state.tracked && settings.fill.trackApplications !== false) {
       state.tracked = true;
       sendBg({ type: 'RF_TRACK', app: { url: location.origin + location.pathname, company: guessCompany(), role: guessRole(), filled: stats.filled } }).catch(function () {});
@@ -497,7 +537,7 @@
     RF.ui.closePanel();
     RF.dom.unhighlightAll();
     disarm();
-    state.items = []; state.refs = {}; state.seen = {};
+    state.items = []; state.refs = {}; state.seen = {}; state.addFailed = {};
     return { cleared: true };
   }
 

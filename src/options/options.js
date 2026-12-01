@@ -514,20 +514,33 @@
   }
 
   // ---------- AI ----------
+  // Edits here are a draft until "Save" is pressed, so a half-typed key or model never goes live.
+  var aiDraft = null, aiDirty = false;
+  function cloneAI(ai) { return JSON.parse(JSON.stringify(ai || { provider: 'none', keys: {}, baseUrls: {}, models: {} })); }
+  function setDirty(on) {
+    aiDirty = on;
+    $('ai-save').disabled = !on;
+    var st = $('ai-save-state');
+    st.textContent = on ? 'Unsaved changes' : '';
+    st.className = 'test-out ' + (on ? 'err' : '');
+  }
   function renderAI() {
+    aiDraft = cloneAI(data.settings.ai);
+    ['keys', 'baseUrls', 'models'].forEach(function (k) { aiDraft[k] = aiDraft[k] || {}; });
     var sel = $('ai-provider');
     sel.textContent = '';
     RF.providers.PROVIDERS.forEach(function (p) { sel.appendChild(h('option', { value: p.id, text: p.name })); });
-    sel.value = data.settings.ai.provider || 'none';
+    sel.value = aiDraft.provider || 'none';
     refreshAIFields();
+    setDirty(false);
   }
   function refreshAIFields() {
-    var ai = data.settings.ai, id = ai.provider || 'none', p = RF.providers.getProvider(id);
+    var ai = aiDraft, id = ai.provider || 'none', p = RF.providers.getProvider(id);
     var none = p.kind === 'none';
     $('ai-key-wrap').hidden = none || (!p.needsKey && !p.local);
     $('ai-base-wrap').hidden = none || !p.local;
     $('ai-model-wrap').hidden = none;
-    $('ai-test-row').hidden = none;
+    $('ai-test').hidden = none;
     setTestOut('', true);
     if (!none) {
       $('ai-key').value = (ai.keys && ai.keys[id]) || '';
@@ -542,32 +555,40 @@
       $('ai-models').textContent = '';
     }
     refreshConsent();
-    renderResume();
   }
   async function refreshConsent() {
-    var cfg = RF.providers.resolve(data.settings.ai);
+    var cfg = RF.providers.resolve(aiDraft || data.settings.ai);
     $('ai-consent').hidden = !(RF.providers.sendsOffDevice(cfg) && (await RF.providers.hasConsent()) === false);
   }
   function currentAI() {
-    var ai = data.settings.ai, id = ai.provider;
+    var ai = aiDraft, id = ai.provider;
     ai.keys[id] = $('ai-key').value.trim(); ai.baseUrls[id] = $('ai-base').value.trim(); ai.models[id] = $('ai-model').value.trim();
     return ai;
   }
   function setTestOut(t, ok) { var o = $('ai-test-out'); o.textContent = t; o.className = 'test-out ' + (t ? (ok ? 'ok' : 'err') : ''); }
+  async function saveAI() {
+    currentAI();
+    data.settings.ai = cloneAI(aiDraft);
+    await saveSettings();
+    setDirty(false);
+    refreshConsent(); renderResume();
+    var st = $('ai-save-state'); st.textContent = 'Saved'; st.className = 'test-out ok';
+  }
   function setupAI() {
-    var persist = debounce(function () { currentAI(); saveSettings(); refreshConsent(); renderResume(); }, 400);
-    $('ai-provider').addEventListener('change', function () { data.settings.ai.provider = this.value; refreshAIFields(); saveSettings(); });
-    ['ai-key', 'ai-base', 'ai-model'].forEach(function (id) { $(id).addEventListener('input', persist); });
+    $('ai-provider').addEventListener('change', function () { currentAI(); aiDraft.provider = this.value; refreshAIFields(); setDirty(true); });
+    ['ai-key', 'ai-base', 'ai-model'].forEach(function (id) { $(id).addEventListener('input', function () { currentAI(); setDirty(true); }); });
+    $('ai-save').addEventListener('click', function () { saveAI(); });
+    window.addEventListener('beforeunload', function (e) { if (aiDirty) { e.preventDefault(); e.returnValue = ''; } });
     $('ai-consent-btn').addEventListener('click', function () { RF.providers.requestConsent().then(refreshConsent); });
     $('ai-key-show').addEventListener('click', function () { var k = $('ai-key'); k.type = k.type === 'password' ? 'text' : 'password'; this.textContent = k.type === 'password' ? 'Show' : 'Hide'; });
     $('ai-load').addEventListener('click', async function () {
       var b = this; b.disabled = true; b.textContent = 'Loading…';
       try {
-        var res = await send({ type: 'RF_LIST_MODELS', ai: currentAI(), providerId: data.settings.ai.provider });
+        var res = await send({ type: 'RF_LIST_MODELS', ai: currentAI(), providerId: aiDraft.provider });
         var dl = $('ai-models'); dl.textContent = '';
         res.models.forEach(function (m) { dl.appendChild(h('option', { value: m })); });
-        setTestOut(res.models.length ? res.models.length + ' models found. Click the Model box to choose one.' : 'No models found. For Ollama, run "ollama pull llama3.1:8b" first.', !!res.models.length);
-        if (res.models.length && !$('ai-model').value) { $('ai-model').value = res.models[0]; currentAI(); saveSettings(); }
+        setTestOut(res.models.length ? res.models.length + ' models found. Click the Model box to choose one, then press Save.' : 'No models found. For Ollama, run "ollama pull llama3.1:8b" first.', !!res.models.length);
+        if (res.models.length && !$('ai-model').value) { $('ai-model').value = res.models[0]; currentAI(); setDirty(true); }
       } catch (e) { setTestOut(e.message, false); }
       b.disabled = false; b.textContent = 'Load models';
     });
@@ -575,9 +596,8 @@
       var b = this; b.disabled = true; b.textContent = 'Testing…';
       setTestOut('', true);
       try {
-        currentAI(); await saveSettings();
-        var r = await send({ type: 'RF_TEST_PROVIDER', ai: data.settings.ai, providerId: data.settings.ai.provider });
-        setTestOut(r.ok ? 'Working. ' + r.model + ' answered in ' + (r.ms / 1000).toFixed(1) + ' s.' : 'Connected, but the model didn\'t reply in the expected format. Try a larger model.', r.ok);
+        var r = await send({ type: 'RF_TEST_PROVIDER', ai: currentAI(), providerId: aiDraft.provider });
+        setTestOut((r.ok ? 'Working. ' + r.model + ' answered in ' + (r.ms / 1000).toFixed(1) + ' s.' : 'Connected, but the model didn\'t reply in the expected format. Try a larger model.') + (aiDirty ? ' Press Save to use it.' : ''), r.ok);
       } catch (e) { setTestOut(e.message, false); }
       b.disabled = false; b.textContent = 'Test connection';
     });

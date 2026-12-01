@@ -41,6 +41,7 @@
     {
       id: 'personal', title: 'Personal details', icon: '👤',
       fields: [
+        { path: 'personal.prefix', label: 'Prefix', type: 'select', options: ['Mr', 'Ms', 'Mrs', 'Dr', 'Mx'], help: 'For "Prefix / Salutation" dropdowns. Leave empty to use Mr or Ms from your gender.' },
         { path: 'personal.firstName', label: 'First name', important: true, autocomplete: 'given-name' },
         { path: 'personal.middleName', label: 'Middle name' },
         { path: 'personal.lastName', label: 'Last name / Surname', important: true, autocomplete: 'family-name' },
@@ -148,7 +149,7 @@
   function defaults() {
     return {
       version: 3,
-      personal: { firstName: '', middleName: '', lastName: '', preferredName: '', fatherName: '', motherName: '', gender: '', dob: '', maritalStatus: '', nationality: 'Indian', category: '', pwd: 'No', languages: 'English, Hindi' },
+      personal: { prefix: '', firstName: '', middleName: '', lastName: '', preferredName: '', fatherName: '', motherName: '', gender: '', dob: '', maritalStatus: '', nationality: 'Indian', category: '', pwd: 'No', languages: 'English, Hindi' },
       contact: { email: '', phone: '', altPhone: '', linkedin: '', github: '', portfolio: '' },
       address: {
         current: { line1: '', line2: '', city: '', district: '', state: '', pin: '', country: 'India' },

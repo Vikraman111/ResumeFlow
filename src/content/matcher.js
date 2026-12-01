@@ -162,7 +162,14 @@
   // entries without a 10th/12th/UG/PG marker, Workday-style From/To dates).
   function contextKey(d, L) {
     if (d.kind === 'file') return null;
+    // "Start Date (Month / Day / Year)", "From (MM/YYYY)": the format hint is not part of the meaning
+    var Lf = norm(String(d.label || '').replace(/\([^)]*\)/g, ' '));
+    if (Lf && Lf !== L) { var r = contextKey(Object.assign({}, d, { label: String(d.label).replace(/\([^)]*\)/g, ' ') }), Lf); if (r) return r; }
     if (isWorkContext(d)) {
+      // where that job was, not where you live
+      if (/^(job |work |company )?country( region)?$/.test(L)) return { key: 'exp.country', score: 80 };
+      if (/^(job |work |company )?(state|province|state province|state region|region)$/.test(L)) return { key: 'exp.state', score: 80 };
+      if (/^(job |work |company )?(city|town|city town)$/.test(L)) return { key: 'exp.city', score: 80 };
       if (d.kind === 'checkbox' && /current(ly)? (work|working|employed|job)|i (currently )?work here|present|till date|still work/.test(L)) return { key: 'exp.current', score: 85 };
       if (/^(job |position |role )?title$|^designation$|^role$|^position$|job title|designation/.test(L) && !/applying|applied/.test(L)) return { key: 'exp.title', score: 85 };
       if (/^company$|company( name)?$|^employer( name)?$|organi[sz]ation( name)?$/.test(L)) return { key: 'exp.company', score: 85 };
@@ -189,6 +196,10 @@
     var Lraw = lower(d.label);
     var ctxKey = contextKey(d, L);
     if (ctxKey) return ctxKey;
+    if (/^(name )?prefix$|salutation|honorific|^title$|^name title$/.test(L) && d.kind !== 'textarea') {
+      var hasMr = (d.options || []).some(function (o) { return /^(mr|ms|mrs|miss|dr)\.?$/i.test(String(o.text || '').trim()); });
+      if (!/title/.test(L) || hasMr) return { key: 'personal.prefix', score: 75 };
+    }
     var all = L + ' | ' + A + ' | ' + P;
     var ac = acTokens(d.autocomplete);
     var best = null;
@@ -293,6 +304,42 @@
   var CATEGORY = { General: ['General', 'GEN', 'UR', 'Unreserved', 'Open', 'OC', 'GM', 'GN'], OBC: ['OBC', 'OBC-NCL', 'OBC (NCL)', 'Other Backward Class', 'BC'], SC: ['SC', 'Scheduled Caste'], ST: ['ST', 'Scheduled Tribe'], EWS: ['EWS', 'Economically Weaker Section'], 'Prefer not to say': ['Prefer not to say', 'Not disclosed'] };
   var MARITAL = { Single: ['Single', 'Unmarried', 'Never married'], Married: ['Married'], Divorced: ['Divorced', 'Separated'], Widowed: ['Widowed', 'Widow', 'Widower'] };
   var WORKMODE = { Any: ['Any', 'Flexible', 'Open to all', 'All', 'Hybrid'], 'On-site': ['On-site', 'Onsite', 'Office', 'Work from office', 'WFO', 'In-office'], Hybrid: ['Hybrid', 'Flexible'], Remote: ['Remote', 'Work from home', 'WFH'] };
+
+  // Big Indian cities → state, so a job's "State" can be filled from "Bengaluru".
+  var CITY_STATE = {
+    'chennai': 'Tamil Nadu', 'coimbatore': 'Tamil Nadu', 'madurai': 'Tamil Nadu', 'trichy': 'Tamil Nadu', 'tiruchirappalli': 'Tamil Nadu', 'salem': 'Tamil Nadu', 'hosur': 'Tamil Nadu',
+    'bengaluru': 'Karnataka', 'bangalore': 'Karnataka', 'mysuru': 'Karnataka', 'mysore': 'Karnataka', 'mangaluru': 'Karnataka', 'mangalore': 'Karnataka', 'hubli': 'Karnataka',
+    'mumbai': 'Maharashtra', 'navi mumbai': 'Maharashtra', 'thane': 'Maharashtra', 'pune': 'Maharashtra', 'nagpur': 'Maharashtra', 'nashik': 'Maharashtra',
+    'hyderabad': 'Telangana', 'secunderabad': 'Telangana', 'warangal': 'Telangana',
+    'delhi': 'Delhi', 'new delhi': 'Delhi', 'gurgaon': 'Haryana', 'gurugram': 'Haryana', 'faridabad': 'Haryana',
+    'noida': 'Uttar Pradesh', 'greater noida': 'Uttar Pradesh', 'ghaziabad': 'Uttar Pradesh', 'lucknow': 'Uttar Pradesh', 'kanpur': 'Uttar Pradesh', 'varanasi': 'Uttar Pradesh',
+    'kolkata': 'West Bengal', 'ahmedabad': 'Gujarat', 'gandhinagar': 'Gujarat', 'surat': 'Gujarat', 'vadodara': 'Gujarat',
+    'jaipur': 'Rajasthan', 'kochi': 'Kerala', 'cochin': 'Kerala', 'thiruvananthapuram': 'Kerala', 'trivandrum': 'Kerala', 'kozhikode': 'Kerala',
+    'chandigarh': 'Chandigarh', 'mohali': 'Punjab', 'indore': 'Madhya Pradesh', 'bhopal': 'Madhya Pradesh', 'bhubaneswar': 'Odisha',
+    'visakhapatnam': 'Andhra Pradesh', 'vizag': 'Andhra Pradesh', 'vijayawada': 'Andhra Pradesh', 'patna': 'Bihar', 'guwahati': 'Assam',
+    'goa': 'Goa', 'panaji': 'Goa', 'dehradun': 'Uttarakhand', 'ranchi': 'Jharkhand', 'raipur': 'Chhattisgarh', 'puducherry': 'Puducherry', 'pondicherry': 'Puducherry'
+  };
+  var ABROAD = { 'usa': 'United States', 'united states': 'United States', 'us': 'United States', 'uk': 'United Kingdom', 'united kingdom': 'United Kingdom', 'london': 'United Kingdom',
+    'singapore': 'Singapore', 'dubai': 'United Arab Emirates', 'uae': 'United Arab Emirates', 'germany': 'Germany', 'canada': 'Canada', 'australia': 'Australia', 'remote': '' };
+  // Where a job was: from its "location" text ("Chennai", "Bengaluru, Karnataka", "Remote").
+  function jobPlace(en, p) {
+    var raw = String(en.location || '');
+    if (!filled(raw) && en.current) raw = (p.address && p.address.current && p.address.current.city) || '';
+    var parts = raw.split(/[,|\/]/).map(function (x) { return x.trim(); }).filter(Boolean);
+    var res = { city: '', state: '', country: ['India', 'IN', 'IND'] };
+    var states = (RF.profile && RF.profile.STATES) || [];
+    parts.forEach(function (part) {
+      var lp = part.toLowerCase();
+      if (ABROAD[lp] !== undefined) { if (ABROAD[lp]) res.country = [ABROAD[lp]]; return; }
+      if (/^india$/.test(lp)) return;
+      var st = states.filter(function (s) { return s[0].toLowerCase() === lp || s[1].toLowerCase() === lp; })[0];
+      if (st) { res.state = st[0]; return; }
+      if (!res.city) res.city = part;
+    });
+    if (!res.state && res.city && CITY_STATE[res.city.toLowerCase()]) res.state = CITY_STATE[res.city.toLowerCase()];
+    if (res.country[0] !== 'India') res.state = res.state && CITY_STATE[res.city.toLowerCase()] ? '' : res.state;
+    return res;
+  }
 
   function stateCandidates(name) {
     if (!filled(name)) return [];
@@ -399,8 +446,15 @@
       var f = m[1];
       if (f === 'current') return out(d.kind === 'checkbox' ? String(!!en.current) : en.current ? 'Yes' : 'No');
       if (f === 'start' || f === 'end') {
-        if (f === 'end' && en.current) return opts ? out(['Present', 'Current', 'Till date', 'Now']) : null;
+        if (f === 'end' && en.current) return opts && !d.datePart ? out(['Present', 'Current', 'Till date', 'Now']) : null;
+        if (d.datePart) { var ym = /^(\d{4})-(\d{2})/.exec(en[f] || ''); return ym ? out(ym[1] + '-' + ym[2] + '-01') : null; }
         return out(formatMonth(en[f], d));
+      }
+      if (f === 'country' || f === 'state' || f === 'city') {
+        var loc = jobPlace(en, p);
+        if (f === 'country') return out(loc.country);
+        if (f === 'state') return loc.state ? out(stateCandidates(loc.state)) : null;
+        return loc.city ? out(loc.city) : null;
       }
       return out(en[f]);
     }
@@ -411,6 +465,11 @@
       return out(String(age), { n: age, unit: 'years' });
     }
     if (key === 'personal.dob') return out(formatDate(get('personal.dob'), d));
+    if (key === 'personal.prefix') {
+      var pf = get('personal.prefix') || ({ Male: 'Mr', Female: 'Ms' })[get('personal.gender')] || '';
+      if (!pf) return null;
+      return out(({ Mr: ['Mr.', 'Mr', 'Mister'], Ms: ['Ms.', 'Ms', 'Miss'], Mrs: ['Mrs.', 'Mrs'], Dr: ['Dr.', 'Dr', 'Doctor'], Mx: ['Mx.', 'Mx'] })[pf] || [pf]);
+    }
     if (key === 'personal.gender') { var gv = get('personal.gender'); return out(GENDER[gv] || [gv]); }
     if (key === 'personal.category') { var cv = get('personal.category'); return out(CATEGORY[cv] || [cv]); }
     if (key === 'personal.maritalStatus') { var mv = get('personal.maritalStatus'); return out(MARITAL[mv] || [mv]); }

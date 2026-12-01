@@ -63,7 +63,7 @@ Highlight colours: green = your profile, teal = saved answer, violet = AI, amber
 
 ## AI helpers
 
-All optional. Pick one in **Settings → AI helper**, then press **Test connection**. **Load models** lists what your key or local server offers, so a retired default model never blocks you.
+All optional. Pick one in **Settings → AI helper**, then press **Test connection** and **Save**. **Load models** lists what your key or local server offers, so a retired default model never blocks you.
 
 | Provider | Key | Notes |
 |---|---|---|

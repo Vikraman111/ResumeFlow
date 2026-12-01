@@ -86,33 +86,61 @@
     return h;
   }
 
+  // Models that think before answering. Their thinking counts toward the token limit, so they
+  // get low effort and extra room, or the actual answer comes back empty.
+  var REASONING_RE = /gpt-oss|(^|\/)o[1-9](-|$)|gpt-5|deepseek-r1|-r1\b|qwq|qwen3|magistral|reasoning|thinking/i;
+  function isReasoningModel(model) { return REASONING_RE.test(String(model || '')); }
+
   async function chatOpenAI(cfg, req) {
     var url = cfg.baseUrl + '/chat/completions';
     var newOpenAI = cfg.id === 'openai';
+    var reasoning = isReasoningModel(cfg.model);
     var body = {
       model: cfg.model,
       messages: [{ role: 'system', content: req.system }, { role: 'user', content: req.user }]
     };
-    if (newOpenAI) body.max_completion_tokens = req.maxTokens;
-    else { body.max_tokens = req.maxTokens; body.temperature = 0.2; }
-    var timeout = req.timeoutMs || (cfg.local ? 180000 : 60000);
-    var res = await doFetch(cfg, url, { method: 'POST', headers: openaiHeaders(cfg), body: JSON.stringify(body) }, timeout);
-    var text = await res.text();
-    if (res.status === 400 && /temperature|max_tokens|max_completion_tokens/i.test(text)) {
-      // Some models reject sampling params or the older max_tokens name — retry once without them.
-      delete body.temperature;
-      if (body.max_tokens) { body.max_completion_tokens = body.max_tokens; delete body.max_tokens; }
-      else { body.max_tokens = body.max_completion_tokens; delete body.max_completion_tokens; }
-      res = await doFetch(cfg, url, { method: 'POST', headers: openaiHeaders(cfg), body: JSON.stringify(body) }, timeout);
-      text = await res.text();
+    var maxT = reasoning ? Math.min(req.maxTokens + 3000, 12000) : req.maxTokens;
+    if (newOpenAI) body.max_completion_tokens = maxT;
+    else { body.max_tokens = maxT; body.temperature = 0.2; }
+    if (reasoning) {
+      if (cfg.id === 'openrouter') body.reasoning = { effort: 'low', exclude: true };
+      else body.reasoning_effort = 'low';
+      if (cfg.id === 'groq' && /gpt-oss/i.test(cfg.model)) body.include_reasoning = false;
     }
-    if (!res.ok) throw new Error(friendlyError(cfg, res.status, text));
-    var data = JSON.parse(text);
-    var choice = data.choices && data.choices[0];
-    var content = choice && choice.message && choice.message.content;
-    if (Array.isArray(content)) content = content.map(function (c) { return c.text || ''; }).join('');
-    if (!content) throw new Error(cfg.name + ' returned an empty answer.');
-    return String(content);
+    var timeout = req.timeoutMs || (cfg.local ? 180000 : 60000);
+    var post = async function () {
+      var r = await doFetch(cfg, url, { method: 'POST', headers: openaiHeaders(cfg), body: JSON.stringify(body) }, timeout);
+      return { res: r, text: await r.text() };
+    };
+    var got = await post();
+    if (got.res.status === 400 && /temperature|max_tokens|max_completion_tokens|reasoning|include_reasoning/i.test(got.text)) {
+      // Some servers reject a parameter — retry once without the optional ones and with the other token-limit name.
+      delete body.temperature; delete body.reasoning_effort; delete body.reasoning; delete body.include_reasoning;
+      if (/max_tokens|max_completion_tokens/i.test(got.text)) {
+        if (body.max_tokens) { body.max_completion_tokens = body.max_tokens; delete body.max_tokens; }
+        else { body.max_tokens = body.max_completion_tokens; delete body.max_completion_tokens; }
+      }
+      got = await post();
+    }
+    if (!got.res.ok) throw new Error(friendlyError(cfg, got.res.status, got.text));
+    var read = function (text) {
+      var data = JSON.parse(text);
+      var choice = data.choices && data.choices[0];
+      var c = choice && choice.message && choice.message.content;
+      if (Array.isArray(c)) c = c.map(function (x) { return x.text || ''; }).join('');
+      return { content: c, finish: choice && choice.finish_reason };
+    };
+    var out = read(got.text);
+    if (!out.content && out.finish === 'length') {
+      // Ran out of room while thinking: one more try with twice the limit.
+      if (body.max_tokens) body.max_tokens = Math.min(body.max_tokens * 2, 16000);
+      if (body.max_completion_tokens) body.max_completion_tokens = Math.min(body.max_completion_tokens * 2, 16000);
+      got = await post();
+      if (!got.res.ok) throw new Error(friendlyError(cfg, got.res.status, got.text));
+      out = read(got.text);
+    }
+    if (!out.content) throw new Error(cfg.name + ' returned an empty answer' + (out.finish === 'length' ? ' (ran out of tokens). Try a non-reasoning model.' : '.'));
+    return String(out.content);
   }
 
   async function chatAnthropic(cfg, req) {
@@ -208,5 +236,5 @@
     try { return Promise.resolve(RF.api.permissions.request(CONSENT)).catch(function () { return null; }); } catch (e) { return Promise.resolve(null); }
   }
 
-  RF.providers = { PROVIDERS: PROVIDERS, sendsOffDevice: sendsOffDevice, hasConsent: hasConsent, requestConsent: requestConsent, getProvider: getProvider, resolve: resolve, isReady: isReady, chat: chat, listModels: listModels, test: test, parseJSON: parseJSON };
+  RF.providers = { PROVIDERS: PROVIDERS, sendsOffDevice: sendsOffDevice, hasConsent: hasConsent, requestConsent: requestConsent, getProvider: getProvider, resolve: resolve, isReady: isReady, chat: chat, isReasoningModel: isReasoningModel, listModels: listModels, test: test, parseJSON: parseJSON };
 })(globalThis);

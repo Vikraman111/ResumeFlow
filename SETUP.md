@@ -100,6 +100,7 @@ flowchart TD
 2. Paste the API key. For a local model, check the server URL instead.
 3. Press **Load models** and pick one, or keep the default.
 4. Press **Test connection**. You should see *Working* and the time it took.
+5. Press **Save**. AI settings only take effect after you save; everything else in Settings saves as you type.
 
 | Provider | Where to get a key |
 |---|---|
@@ -166,7 +167,7 @@ Settings → **Backup and reset** → **Export backup**. In the other browser, u
 | "Browsers don't let extensions run on this page" | Store pages, `chrome://` and similar pages are off limits. Use a normal website. |
 | A field you expected wasn't filled | It may already have had a value (ResumeFlow never overwrites unless you turn that on), or the label was unusual. Press **Report form** in the panel and share the report from Settings → Form reports. |
 | Dropdown not picked | Fill it by hand once. If the question repeats on other sites, press **Save answers**. |
-| AI: "Invalid or unauthorised API key" | Paste the key again in Settings → AI helper and press Test connection. |
+| AI: "Invalid or unauthorised API key" | Paste the key again in Settings → AI helper, press Test connection, then Save. |
 | AI: "Model not found" | Press **Load models** and choose one from the list. |
 | AI: "Cannot reach Ollama" or "refused the request" | See [docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md); usually Ollama isn't running, or OLLAMA_ORIGINS isn't set. |
 | Resume import says no readable text | The PDF is a scanned image. Export your resume to PDF from Word or Google Docs instead. |
