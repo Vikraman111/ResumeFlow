@@ -276,8 +276,13 @@
           continue;
         }
       }
-      // A repeated block beyond what the profile has (e.g. 3rd job slot) is not a question for AI.
-      if (/^(exp\.|edu\.auto\.)/.test(w.key || '') && !res) continue;
+      // Job / education block fields: a slot beyond what the profile has (3rd job) is left alone;
+      // a slot for an entry we know but lack this detail for goes to "Needs you", never to AI.
+      if (/^(exp\.|edu\.auto\.)/.test(w.key || '') && !res) {
+        var fam = /^exp\./.test(w.key) ? M.experienceEntries(P).length : M.filledLevels(P).length;
+        if ((w.d.groupIndex || 0) >= fam || !w.d.required) continue;
+        w.noAI = true;
+      }
       leftovers.push(w);
     }
 
@@ -301,7 +306,7 @@
     // 4. AI — only for real questions the rules could not answer
     var cfg = RF.providers.resolve(settings.ai);
     var aiCandidates = stillOpen.filter(function (w) {
-      return w.d.label && w.d.label.length >= 3 && !w.d.datePart && M.looksLikeQuestion(w.d) && !(w.d.kind === 'checkbox' && /agree|accept|consent|terms|privacy|confirm|declare|certify|acknowledge/i.test(w.d.label));
+      return !w.noAI && w.d.label && w.d.label.length >= 3 && !w.d.datePart && M.looksLikeQuestion(w.d) && !(w.d.kind === 'checkbox' && /agree|accept|consent|terms|privacy|confirm|declare|certify|acknowledge/i.test(w.d.label));
     });
     var aiAnswered = {};
     if (settings.fill.useAI && RF.providers.isReady(cfg) && aiCandidates.length) {
@@ -335,7 +340,7 @@
       // 5. Ask the user — only for fields that matter (labelled, or required)
       if ((ow.d.label && ow.d.label.length >= 2) || ow.d.required) {
         if (ow.d.kind === 'checkbox' && !ow.d.required) continue;
-        items.push({ uid: ow.d.uid, label: labelFor(ow.d) || ow.d.placeholder || ow.d.name, source: 'manual', canSave: !ow.d.datePart && (M.looksLikeQuestion(ow.d) || ow.d.kind !== 'text'), hint: ow.d.required ? 'Required — fill this in on the page' : 'Fill this in on the page' });
+        items.push({ uid: ow.d.uid, label: labelFor(ow.d) || ow.d.placeholder || ow.d.name, source: 'manual', canSave: !ow.noAI && ow.d.groupIndex === undefined && !ow.d.datePart && (M.looksLikeQuestion(ow.d) || ow.d.kind !== 'text'), hint: ow.d.required ? 'Required — fill this in on the page' : 'Fill this in on the page' });
         D.highlight(ow.ref, 'manual');
         stats.needs++;
       }
@@ -409,9 +414,11 @@
     }
   }
 
+  // Repeated blocks get their heading, so five "Country" rows say which job they belong to.
   function labelFor(d) {
-    if (!d.datePart) return d.label;
-    return d.label + ' (' + d.datePart + ')';
+    var l = d.datePart ? d.label + ' (' + d.datePart + ')' : d.label;
+    if (d.groupIndex !== undefined && d.section && l && d.section.toLowerCase().indexOf(String(l).toLowerCase()) === -1) l += ', ' + d.section;
+    return l;
   }
 
   // ---------- auto-fill the next step of multi-step forms ----------

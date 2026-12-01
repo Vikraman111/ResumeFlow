@@ -301,6 +301,20 @@ await check('careers: no job location fields left for the user', async () => {
   assert.ok(!needs.some((l) => /country|state|city|date/i.test(l)), needs.join(' | '));
 });
 
+await check('careers: a required job detail missing from the profile is listed, with its block', async () => {
+  const noLoc = JSON.parse(JSON.stringify(PROFILE));
+  noLoc.experience[1].location = '';
+  await sw.evaluate(async (p) => chrome.storage.local.set({ profile: p }), noLoc);
+  const c2 = await context.newPage();
+  await c2.goto(`http://localhost:${pA}/careers.html?no-location`);
+  await fillPage(c2);
+  const needs = await c2.evaluate(() => [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.item')].filter((i) => i.querySelector('.val.ph')).map((i) => i.querySelector('.lbl').textContent));
+  await sw.evaluate(async (p) => chrome.storage.local.set({ profile: p }), PROFILE);
+  await c2.close();
+  assert.ok(needs.includes('City, Professional Experience (2)'), needs.join(' | '));
+  assert.ok(!needs.some((l) => /Experience \(1\)/.test(l)), needs.join(' | '));
+});
+
 // ---------- Workday "My Experience": sections start empty, skills are type-and-pick ----------
 const wx = await context.newPage();
 await wx.goto(`http://localhost:${pA}/wd-experience.html`);

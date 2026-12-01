@@ -103,6 +103,21 @@
     return clean(el.getAttribute('title') || '');
   }
 
+  // Many forms mark required fields only with a "*" in the label (no required attribute).
+  function starred(el) {
+    var nodes = [];
+    var lb = el.getAttribute('aria-labelledby');
+    if (lb) lb.split(/\s+/).forEach(function (id) { var n = byId(el, id); if (n) nodes.push(n); });
+    if (el.labels) Array.prototype.forEach.call(el.labels, function (l) { nodes.push(l); });
+    if (el.id && rootOf(el).querySelector) { var lf = rootOf(el).querySelector('label[for="' + cssEsc(el.id) + '"]'); if (lf) nodes.push(lf); }
+    var wrap = el.closest && el.closest('label, [role="group"]');
+    if (wrap) nodes.push(wrap);
+    return nodes.some(function (n) {
+      var t = (n.textContent || '').replace(/\s+/g, ' ').trim();
+      return /\*\s*$/.test(t) || /^\*/.test(t) || !!(n.querySelector && n.querySelector('.required, [class*="required" i], abbr[title*="required" i]'));
+    });
+  }
+
   function cssEsc(s) { return (g.CSS && CSS.escape) ? CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'); }
 
   function groupLabel(container, first) {
@@ -293,14 +308,14 @@
   }
 
   // ---------- Workday-style "type and press Enter" prompts (Skills, Field of Study…) ----------
-  function isPrompt(el) {
+  function isPrompt(el, label) {
     if (!el || el.tagName !== 'INPUT') return false;
     if (el.getAttribute('data-uxi-widget-type') === 'selectinput') return true;
     if (el.closest('[data-uxi-widget-type="multiselect"], [data-automation-id="multiSelectContainer"], [data-automation-id*="multiselect" i], [data-automation-id="formField-skills"]')) return true;
-    return /^type to add/i.test(findLabel(el) || '') || /^type to add/i.test(el.getAttribute('placeholder') || '');
+    return /^type to add/i.test(label || '') || /^type to add/i.test(el.getAttribute('placeholder') || '');
   }
-  function isMultiPrompt(el) {
-    return !!el.closest('[data-uxi-widget-type="multiselect"], [data-automation-id="multiSelectContainer"], [data-automation-id*="multiselect" i]') || /^type to add/i.test(findLabel(el) || '');
+  function isMultiPrompt(el, label) {
+    return !!el.closest('[data-uxi-widget-type="multiselect"], [data-automation-id="multiSelectContainer"], [data-automation-id*="multiselect" i]') || /^type to add/i.test(label || '');
   }
   async function fillPrompt(el, values, multi) {
     var done = [];
@@ -433,8 +448,9 @@
       }
       var dd = baseDesc(el, kind);
       dd.label = findLabel(el) || (widget ? findLabel(widget) : '');
+      if (!dd.required) dd.required = starred(el);
       if (kind === 'text' && el.readOnly) dd.readonlyDate = true;
-      if (kind === 'text' && isPrompt(el)) { dd.prompt = true; dd.multi = isMultiPrompt(el); }
+      if (kind === 'text' && isPrompt(el, dd.label)) { dd.prompt = true; dd.multi = isMultiPrompt(el, dd.label); }
       if (kind === 'text' || kind === 'select' || kind === 'combobox') {
         var part = partOf(el, dd.label);
         if (part && dd.label.length <= 8) {
@@ -674,7 +690,7 @@
       }
       if (ref.kind === 'checkboxGroup') { ref.members.forEach(function (m, i) { setChecked(m, snap[i]); }); return true; }
       if (ref.kind === 'checkbox') { setChecked(ref.el, snap); return true; }
-      if (ref.kind === 'select') { selectOption(ref.el, Math.max(0, snap)); return true; }
+      if (ref.kind === 'select') { selectOption(ref.el, Math.max(0, snap)); if (ref.box) fire(ref.el, 'chosen:updated'); return true; }
       if (ref.kind === 'file') { ref.el.value = ''; fire(ref.el, 'change'); return true; }
       if (ref.kind === 'combobox') { if (ref.el.tagName === 'INPUT') typeInto(ref.el, ''); return ref.el.tagName === 'INPUT'; }
       typeInto(ref.el, snap || '');
