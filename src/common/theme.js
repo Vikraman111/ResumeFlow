@@ -32,6 +32,7 @@
     opts = opts || {};
     var current = (settings.ui && settings.ui.theme) || 'system';
     RF.profile.applyTheme(current);
+    activeSettings = settings;
     var seg = document.createElement('div');
     seg.className = 'seg';
     seg.setAttribute('role', 'group');
@@ -49,6 +50,7 @@
         current = t[0];
         seg.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
         RF.profile.applyTheme(current);
+        remember(current);
         var data = await RF.profile.loadAll();
         data.settings.ui = Object.assign({}, data.settings.ui, { theme: current });
         await RF.profile.saveSettings(data.settings);
@@ -67,11 +69,18 @@
         var th = s && s.ui && s.ui.theme;
         if (!th) return;
         RF.profile.applyTheme(th);
+        remember(th);
         if (activeSeg) activeSeg.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-theme-choice') === th)); });
       });
     }
   }
-  var listening = false, activeSeg = null;
+  var listening = false, activeSeg = null, activeSettings = null;
+  // The page that mounted the switch keeps its own copy of the settings and saves all of it when
+  // something else changes (a fill toggle, AI Save). Keep the theme in that copy current, or that
+  // save writes the old theme back and the page flips from dark to light.
+  function remember(theme) {
+    if (activeSettings) activeSettings.ui = Object.assign({}, activeSettings.ui, { theme: theme });
+  }
 
   RF.theme = { mount: mount, icon: icon };
 })(globalThis);

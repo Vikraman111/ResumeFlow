@@ -269,6 +269,78 @@ await check('workday: report this form saves labels only', async () => {
   for (const secret of ['Priya', 'Raman', 'Infosys', '9876543210']) assert.ok(!json.includes(secret), 'leaked ' + secret);
   assert.ok(reps[0].fields.length >= 3);
 });
+// ---------- careers site with select2-style dropdowns and repeated job blocks ----------
+const cr = await context.newPage();
+await cr.goto(`http://localhost:${pA}/careers.html`);
+let crStats;
+await check('careers: fill runs and adds the second job', async () => { crStats = await fillPage(cr); assert.ok(crStats.filled >= 18, JSON.stringify(crStats)); });
+const shown = (page, sel) => page.$eval(sel, (e) => e.nextElementSibling.textContent.trim());
+await check('careers: prefix from gender (Ms.) in the custom dropdown', async () => { assert.equal(await v(cr, '#prefix'), 'Ms.'); assert.equal(await shown(cr, '#prefix'), 'Ms.'); });
+await check('careers: home country through the custom dropdown', async () => { assert.equal(await v(cr, '#hcountry'), 'India'); assert.equal(await shown(cr, '#hcountry'), 'India'); assert.equal(await v(cr, '#hcity'), 'Chennai'); });
+await check('careers: job 1 employer, title, country, city, state', async () => {
+  assert.equal(await v(cr, '#emp1'), 'Infosys'); assert.equal(await v(cr, '#tit1'), 'Systems Engineer');
+  assert.equal(await v(cr, '#jc1'), 'India'); assert.equal(await shown(cr, '#jc1'), 'India');
+  assert.equal(await v(cr, '#city1'), 'Chennai');
+  assert.equal(await v(cr, '#st1'), 'Tamil Nadu'); assert.equal(await shown(cr, '#st1'), 'Tamil Nadu');
+});
+await check('careers: job 1 start date in month / day / year boxes, end left empty (current job)', async () => {
+  const j = await cr.$$eval('.job', (b) => [...b[0].querySelectorAll('select:not(.w), input')].map((e) => e.name + '=' + e.value));
+  assert.ok(j.includes('sm=7') && j.includes('sdd=1') && j.includes('sy=2022'), j.join(' '));
+  assert.ok(j.includes('em=') && j.includes('ey='), j.join(' '));
+});
+await check('careers: job 2 is Zoho with its dates', async () => {
+  assert.equal(await cr.$$eval('.job', (b) => b.length), 2);
+  assert.equal(await v(cr, '#emp2'), 'Zoho'); assert.equal(await v(cr, '#tit2'), 'Software Intern');
+  assert.equal(await shown(cr, '#jc2'), 'India'); assert.equal(await shown(cr, '#st2'), 'Tamil Nadu');
+  const j = await cr.$$eval('.job', (b) => [...b[1].querySelectorAll('select:not(.w), input')].map((e) => e.name + '=' + e.value));
+  assert.ok(j.includes('sm=12') && j.includes('sy=2021') && j.includes('em=5') && j.includes('ey=2022'), j.join(' '));
+});
+await check('careers: no job location fields left for the user', async () => {
+  // the review panel lists what still needs the user (its Needs tab opens first when there is any)
+  const needs = await cr.evaluate(() => [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.item')].filter((i) => i.querySelector('.val.ph')).map((i) => i.querySelector('.lbl').textContent));
+  assert.ok(!needs.some((l) => /country|state|city|date/i.test(l)), needs.join(' | '));
+});
+
+await check('careers: a required job detail missing from the profile is listed, with its block', async () => {
+  const noLoc = JSON.parse(JSON.stringify(PROFILE));
+  noLoc.experience[1].location = '';
+  await sw.evaluate(async (p) => chrome.storage.local.set({ profile: p }), noLoc);
+  const c2 = await context.newPage();
+  await c2.goto(`http://localhost:${pA}/careers.html?no-location`);
+  await fillPage(c2);
+  const needs = await c2.evaluate(() => [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.item')].filter((i) => i.querySelector('.val.ph')).map((i) => i.querySelector('.lbl').textContent));
+  await sw.evaluate(async (p) => chrome.storage.local.set({ profile: p }), PROFILE);
+  await c2.close();
+  assert.ok(needs.includes('City, Professional Experience (2)'), needs.join(' | '));
+  assert.ok(!needs.some((l) => /Experience \(1\)/.test(l)), needs.join(' | '));
+});
+
+// ---------- Workday "My Experience": sections start empty, skills are type-and-pick ----------
+const wx = await context.newPage();
+await wx.goto(`http://localhost:${pA}/wd-experience.html`);
+await check('workday experience: fill runs', async () => { const st = await fillPage(wx); assert.ok(st.filled >= 10, JSON.stringify(st)); });
+await check('workday experience: "Add" pressed for both jobs, filled in order', async () => {
+  assert.equal(await wx.$$eval('#wlist .block', (b) => b.length), 2);
+  assert.equal(await v(wx, '#jt1'), 'Systems Engineer'); assert.equal(await v(wx, '#co1'), 'Infosys');
+  assert.equal(await wx.$eval('#cur1', (e) => e.checked), true); assert.equal(await v(wx, '#from1'), '2022-07');
+  assert.equal(await v(wx, '#jt2'), 'Software Intern'); assert.equal(await v(wx, '#co2'), 'Zoho');
+});
+await check('workday experience: education added, field of study picked from the prompt', async () => {
+  assert.equal(await wx.$$eval('#elist .block', (b) => b.length), 3);
+  assert.equal(await v(wx, '#sch1'), 'PSG College of Technology');
+  assert.equal(await v(wx, '#deg1'), "Bachelor's Degree");
+  assert.equal(await wx.$eval('#fosp1', (e) => e.textContent), 'Computer Science');
+  assert.equal(await v(wx, '#to1'), '2022');
+});
+await check('workday experience: skills added one by one', async () => {
+  assert.deepEqual(await wx.$$eval('#skill-pills li', (l) => l.map((x) => x.textContent)), ['Java', 'Spring Boot', 'SQL']);
+});
+await check('workday experience: filling again adds no extra blocks', async () => {
+  await fillPage(wx); await wx.waitForTimeout(600);
+  assert.equal(await wx.$$eval('#wlist .block', (b) => b.length), 2);
+  assert.equal(await wx.$$eval('#elist .block', (b) => b.length), 3);
+});
+
 await check('applications are tracked', async () => {
   const appsNow = await sw.evaluate(async () => (await chrome.storage.local.get('applications')).applications);
   const g = appsNow.find((a) => a.company === 'Globex');
@@ -295,6 +367,14 @@ await check('provider: OpenAI uses max_completion_tokens, no temperature', async
   assert.ok(call.body.max_completion_tokens > 0);
   assert.equal(call.body.temperature, undefined);
   assert.equal(call.headers.authorization, 'Bearer sk-x');
+});
+await check('provider: Groq gpt-oss gets low reasoning effort and room to think', async () => {
+  await sw.evaluate(async (base) => RF.providers.test(RF.providers.resolve({ provider: 'groq', keys: { groq: 'gk' }, models: { groq: 'openai/gpt-oss-120b' }, baseUrls: { groq: base } })), `http://127.0.0.1:${pC}/v1`);
+  const call = aiLog.filter((c) => c.url === '/v1/chat/completions').pop();
+  assert.equal(call.body.model, 'openai/gpt-oss-120b');
+  assert.equal(call.body.reasoning_effort, 'low');
+  assert.equal(call.body.include_reasoning, false);
+  assert.ok(call.body.max_tokens >= 3000, String(call.body.max_tokens));
 });
 await check('provider: Ollama origin block gives a helpful message', async () => {
   const msg = await sw.evaluate(async (base) => { try { await RF.providers.test(RF.providers.resolve({ provider: 'ollama', keys: {}, models: {}, baseUrls: { ollama: base } })); return 'no error'; } catch (e) { return e.message; } }, `http://127.0.0.1:${pC}/strict/v1`);
@@ -329,6 +409,32 @@ await check('options: switching to Ollama shows local URL', async () => {
   await opt.selectOption('#ai-provider', 'ollama');
   assert.equal(await v(opt, '#ai-base'), 'http://localhost:11434/v1');
   assert.equal(await opt.isVisible('#ai-base'), true);
+});
+await check('options: AI changes wait for the Save button', async () => {
+  const saved = () => sw.evaluate(async () => (await chrome.storage.local.get('settings3')).settings3.ai);
+  assert.equal((await saved()).provider, 'custom', 'switching to Ollama must not save by itself');
+  assert.equal(await opt.isEnabled('#ai-save'), true);
+  await opt.selectOption('#ai-provider', 'custom');
+  await opt.fill('#ai-model', 'mock-b');
+  assert.equal((await saved()).models.custom, 'mock-a');
+  await opt.click('#ai-save');
+  await opt.waitForFunction(() => document.querySelector('#ai-save-state').textContent === 'Saved');
+  assert.equal((await saved()).models.custom, 'mock-b');
+  assert.equal(await opt.isEnabled('#ai-save'), false);
+});
+await check('options: dark theme survives saving another setting', async () => {
+  await opt.click('#theme [data-theme-choice="dark"]');
+  await opt.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'dark');
+  await opt.waitForTimeout(200);
+  // change something unrelated that saves the whole settings object
+  await opt.fill('#ai-model', 'mock-c');
+  await opt.click('#ai-save');
+  await opt.waitForFunction(() => document.querySelector('#ai-save-state').textContent === 'Saved');
+  await opt.waitForTimeout(300);
+  const th = await sw.evaluate(async () => (await chrome.storage.local.get('settings3')).settings3.ui.theme);
+  assert.equal(th, 'dark', 'saved theme');
+  assert.equal(await opt.evaluate(() => document.documentElement.getAttribute('data-theme')), 'dark', 'page theme');
+  await opt.click('#theme [data-theme-choice="system"]');
 });
 await check('options: conditional permanent-address fields', async () => {
   assert.equal(await opt.isVisible('#f_address_permanent_line1'), false);

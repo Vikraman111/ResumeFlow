@@ -35,13 +35,13 @@ A local model is free and keeps your data on your machine. ResumeFlow only uses 
      ```bash
      OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*" ollama serve
      ```
-4. ResumeFlow **Settings → AI provider → Ollama** → **Load models** → pick the model → **Test connection**.
+4. ResumeFlow **Settings → AI provider → Ollama** → **Load models** → pick the model → **Test connection** → **Save**.
 
 ## Option B — LM Studio
 
 1. Install https://lmstudio.ai and download e.g. *Llama 3.1 8B Instruct* or *Qwen2.5 7B Instruct* from **Discover**.
 2. In the **Developer** tab, load the model and click **Start server** (port 1234). Turn on **Enable CORS**.
-3. ResumeFlow **Settings → AI provider → LM Studio** → **Load models** → **Test connection**.
+3. ResumeFlow **Settings → AI provider → LM Studio** → **Load models** → **Test connection** → **Save**.
 
 ## Other servers
 

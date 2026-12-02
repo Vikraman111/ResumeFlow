@@ -103,6 +103,21 @@
     return clean(el.getAttribute('title') || '');
   }
 
+  // Many forms mark required fields only with a "*" in the label (no required attribute).
+  function starred(el) {
+    var nodes = [];
+    var lb = el.getAttribute('aria-labelledby');
+    if (lb) lb.split(/\s+/).forEach(function (id) { var n = byId(el, id); if (n) nodes.push(n); });
+    if (el.labels) Array.prototype.forEach.call(el.labels, function (l) { nodes.push(l); });
+    if (el.id && rootOf(el).querySelector) { var lf = rootOf(el).querySelector('label[for="' + cssEsc(el.id) + '"]'); if (lf) nodes.push(lf); }
+    var wrap = el.closest && el.closest('label, [role="group"]');
+    if (wrap) nodes.push(wrap);
+    return nodes.some(function (n) {
+      var t = (n.textContent || '').replace(/\s+/g, ' ').trim();
+      return /\*\s*$/.test(t) || /^\*/.test(t) || !!(n.querySelector && n.querySelector('.required, [class*="required" i], abbr[title*="required" i]'));
+    });
+  }
+
   function cssEsc(s) { return (g.CSS && CSS.escape) ? CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'); }
 
   function groupLabel(container, first) {
@@ -222,6 +237,8 @@
       var c = clean(cands[i]).replace(/^date ?section ?/i, '').replace(/[^a-z]/gi, '');
       if (!c) continue;
       for (var k in PART_RE) if (PART_RE[k].test(c)) return k;
+      var tail = /date(day|month|year)$/i.exec(c); // "End Date Year"
+      if (tail) return tail[1].toLowerCase();
     }
     return null;
   }
@@ -244,14 +261,112 @@
     return /dd|mm|yyyy|date|dob|birth|datepicker|picker|calendar/.test(t);
   }
 
+  // ---------- custom dropdowns that hide a real <select> ----------
+  // select2, chosen, bootstrap-select, iCIMS and many ATS skins hide the real <select> and
+  // draw their own box next to it. We fill the real select (reliable, keeps the form's value)
+  // and then make the drawn box show it.
+  var WIDGET_SEL = '[role="combobox"], [aria-haspopup="listbox"], [aria-haspopup="true"], .select2, .select2-container, .chosen-container, .bootstrap-select, .dropdown-toggle, [class*="dropdown" i], [class*="select" i], [class*="combo" i]';
+  function isHiddenSelect(el) {
+    if (!isShown(el) || !hasSize(el, 4)) return true;
+    var st = getComputedStyle(el);
+    return st.opacity === '0' || /select2-hidden-accessible|chosen-select|selectpicker|sr-only|visually-hidden/i.test(el.className || '');
+  }
+  function clickableOf(w) {
+    return w.querySelector('.select2-selection, .chosen-single, .chosen-choices, [role="combobox"], button, .dropdown-toggle, [tabindex]:not([tabindex="-1"])') || w;
+  }
+  function widgetFor(sel) {
+    var near = [];
+    var add = function (n) {
+      if (!n || !n.parentElement) return;
+      Array.prototype.forEach.call(n.parentElement.children, function (c) { if (c !== n) near.push(c); });
+    };
+    add(sel);
+    var par = sel.parentElement;
+    if (par && par.querySelectorAll('select').length === 1 && !par.querySelector('input:not([type="hidden"]), textarea')) add(par);
+    for (var i = 0; i < near.length; i++) {
+      var n = near[i];
+      if (/^(SELECT|LABEL|SCRIPT|STYLE)$/.test(n.tagName) || n.querySelector('select, textarea, input:not([type="hidden"]):not([class*="search" i])')) continue;
+      if (!isShown(n) || !hasSize(n, 8) || isOurs(n)) continue;
+      var w = n.matches(WIDGET_SEL) ? n : n.querySelector(WIDGET_SEL);
+      if (w && isShown(w)) return clickableOf(w);
+    }
+    var up = sel.closest('.bootstrap-select, .chosen-container, .select2-container');
+    if (up && isShown(up)) return clickableOf(up);
+    return null;
+  }
+  function widgetShows(w, text) {
+    var a = RF.matcher.norm(textOf(w)), b = RF.matcher.norm(text);
+    return !!(a && b && (a === b || a.indexOf(b) !== -1));
+  }
+  // After the real select changed: tell the widget, check it shows the value, else drive the widget.
+  async function syncWidget(ref, text) {
+    fire(ref.el, 'chosen:updated');
+    await sleep(150);
+    if (widgetShows(ref.box, text)) return true;
+    var ok = await fillCombobox(ref.box, [text]);
+    return ok || widgetShows(ref.box, text);
+  }
+
+  // ---------- Workday-style "type and press Enter" prompts (Skills, Field of Study…) ----------
+  function isPrompt(el, label) {
+    if (!el || el.tagName !== 'INPUT') return false;
+    if (el.getAttribute('data-uxi-widget-type') === 'selectinput') return true;
+    if (el.closest('[data-uxi-widget-type="multiselect"], [data-automation-id="multiSelectContainer"], [data-automation-id*="multiselect" i], [data-automation-id="formField-skills"]')) return true;
+    return /^type to add/i.test(label || '') || /^type to add/i.test(el.getAttribute('placeholder') || '');
+  }
+  function isMultiPrompt(el, label) {
+    return !!el.closest('[data-uxi-widget-type="multiselect"], [data-automation-id="multiSelectContainer"], [data-automation-id*="multiselect" i]') || /^type to add/i.test(label || '');
+  }
+  async function fillPrompt(el, values, multi) {
+    var done = [];
+    var list = (multi ? values.slice(0, 15) : values.slice(0, 1)).filter(Boolean);
+    for (var i = 0; i < list.length; i++) {
+      var v = String(list[i]);
+      var stale = visibleOptions(null);
+      el.scrollIntoView({ block: 'center' });
+      el.focus();
+      clickLike(el);
+      setNative(el, v);
+      fire(el, 'input', g.InputEvent || Event, { inputType: 'insertText', data: v });
+      fire(el, 'keydown', KeyboardEvent, { key: 'Enter', code: 'Enter', keyCode: 13 });
+      fire(el, 'keyup', KeyboardEvent, { key: 'Enter', code: 'Enter', keyCode: 13 });
+      var t0 = Date.now(), picked = false;
+      while (Date.now() - t0 < 3000 && !picked) {
+        await sleep(150);
+        var opts = visibleOptions(el).filter(function (o) { return stale.indexOf(o) === -1; });
+        if (!opts.length) continue;
+        var descs = opts.map(function (o) { return { value: '', text: textOf(o) }; });
+        var idx = RF.matcher.matchOption(descs, [v]);
+        if (idx !== -1) { clickLike(opts[idx]); picked = true; }
+        else if (Date.now() - t0 > 1800) break;
+      }
+      if (picked) done.push(v);
+      await sleep(250);
+      if (!picked || el.value) { setNative(el, ''); fire(el, 'input'); }
+      fire(el, 'keydown', KeyboardEvent, { key: 'Escape', code: 'Escape', keyCode: 27 });
+    }
+    fire(el, 'blur', FocusEvent, { bubbles: false });
+    return done;
+  }
+
   // Returns { descs: [...], els: Map uid -> element(s) }
   function scan() {
     var raw = [];
     collect(document, raw, 0);
     var descs = [], els = {}, seenGroup = {};
 
+    // Pair hidden selects with the box drawn for them; that box is not a separate field.
+    var proxyOf = new Map(), proxies = [];
+    raw.forEach(function (el) {
+      if (el.tagName !== 'SELECT' || el.disabled || isOurs(el) || !isHiddenSelect(el)) return;
+      var w = widgetFor(el);
+      if (w) { proxyOf.set(el, w); proxies.push(w.closest('.select2-container, .chosen-container, .bootstrap-select') || w); }
+    });
+    var inProxy = function (el) { for (var i = 0; i < proxies.length; i++) if (proxies[i] === el || proxies[i].contains(el)) return true; return false; };
+
     raw.forEach(function (el) {
       if (isOurs(el)) return;
+      if (proxies.length && el.tagName !== 'SELECT' && inProxy(el)) return;
       var tag = el.tagName, role = (el.getAttribute('role') || '').toLowerCase();
       var type = (el.type || '').toLowerCase();
       if (tag === 'INPUT' && SKIP_TYPES[type]) return;
@@ -319,7 +434,10 @@
       else return;
 
       if (kind === 'combobox' && tag === 'DIV' && el.querySelector('input')) return; // the inner input is handled
-      if (kind === 'file') {
+      var widget = kind === 'select' ? proxyOf.get(el) : null;
+      if (widget) {
+        // shown through its widget; nothing more to check
+      } else if (kind === 'file') {
         if (!(isShown(el) || isShown(el.parentElement))) return;
       } else if (kind === 'combobox') {
         if (!isShown(el) && !isShown(el.parentElement)) return;
@@ -329,13 +447,20 @@
         if (el.readOnly && kind !== 'date' && !looksLikeDate(el, findLabel(el))) return;
       }
       var dd = baseDesc(el, kind);
-      dd.label = findLabel(el);
+      dd.label = findLabel(el) || (widget ? findLabel(widget) : '');
+      if (!dd.required) dd.required = starred(el);
       if (kind === 'text' && el.readOnly) dd.readonlyDate = true;
+      if (kind === 'text' && isPrompt(el, dd.label)) { dd.prompt = true; dd.multi = isMultiPrompt(el, dd.label); }
       if (kind === 'text' || kind === 'select' || kind === 'combobox') {
         var part = partOf(el, dd.label);
         if (part && dd.label.length <= 8) {
           var gl = dateGroupLabel(el);
           if (gl) { dd.datePart = part; dd.partLabel = dd.label; dd.label = gl; }
+        }
+        // "End Date Year", "Start date - Month": one box of a split date, labelled on its own
+        var pm = !dd.datePart && /^(.{2,60}?)[\s\-–:(]+(day|month|year)\)?$/i.exec(dd.label);
+        if (pm && /\bdate\b/i.test(pm[1])) {
+          dd.datePart = pm[2].toLowerCase(); dd.partLabel = pm[2]; dd.label = pm[1].trim();
         }
       }
       if (kind === 'file') dd.accept = el.getAttribute('accept') || '';
@@ -353,7 +478,7 @@
       dd.legend = fs ? textOf(fs.querySelector('legend')) : '';
       dd.context = nearbyText(el);
       descs.push(dd);
-      els[dd.uid] = { kind: kind, el: el };
+      els[dd.uid] = widget ? { kind: kind, el: el, box: widget } : { kind: kind, el: el };
     });
     return { descs: descs, els: els };
   }
@@ -458,7 +583,7 @@
       if (lb) out = Array.prototype.slice.call(lb.querySelectorAll('[role="option"], li'));
     }
     if (!out.length) roots.forEach(function (root) {
-      Array.prototype.forEach.call(root.querySelectorAll('[role="option"], [class*="option"][id*="option"], [data-automation-id="promptOption"]'), function (o) { out.push(o); });
+      Array.prototype.forEach.call(root.querySelectorAll('[role="option"], [role="listbox"] [role="treeitem"], .select2-results__option, .chosen-results li.active-result, [class*="option"][id*="option"], [data-automation-id="promptOption"]'), function (o) { if (out.indexOf(o) === -1) out.push(o); });
     });
     return out.filter(function (o) { return isShown(o) && !isOurs(o) && o.getAttribute('aria-disabled') !== 'true'; });
   }
@@ -485,6 +610,13 @@
       fire(el, 'input', g.InputEvent || Event, { inputType: 'insertText', data: txt });
     };
     if (isInput) { el.focus(); if (search) typed(search); }
+    else if (search) {
+      // select2 / chosen open a search box of their own; narrow long lists (countries) with it
+      await sleep(200);
+      var sb = document.activeElement;
+      while (sb && sb.shadowRoot && sb.shadowRoot.activeElement) sb = sb.shadowRoot.activeElement;
+      if (sb && sb.tagName === 'INPUT' && sb !== el && !isOurs(sb)) { setNative(sb, search); fire(sb, 'input', g.InputEvent || Event, { inputType: 'insertText', data: search }); fire(sb, 'keyup', KeyboardEvent, { key: search.slice(-1) }); }
+    }
     var t0 = Date.now(), triedArrow = false, triedShort = false;
     while (Date.now() - t0 < 3000) {
       await sleep(100);
@@ -558,7 +690,7 @@
       }
       if (ref.kind === 'checkboxGroup') { ref.members.forEach(function (m, i) { setChecked(m, snap[i]); }); return true; }
       if (ref.kind === 'checkbox') { setChecked(ref.el, snap); return true; }
-      if (ref.kind === 'select') { selectOption(ref.el, Math.max(0, snap)); return true; }
+      if (ref.kind === 'select') { selectOption(ref.el, Math.max(0, snap)); if (ref.box) fire(ref.el, 'chosen:updated'); return true; }
       if (ref.kind === 'file') { ref.el.value = ''; fire(ref.el, 'change'); return true; }
       if (ref.kind === 'combobox') { if (ref.el.tagName === 'INPUT') typeInto(ref.el, ''); return ref.el.tagName === 'INPUT'; }
       typeInto(ref.el, snap || '');
@@ -616,6 +748,7 @@
     HOST_ID: HOST_ID, scan: scan, currentValue: currentValue, typeInto: typeInto, selectOption: selectOption,
     setChecked: setChecked, fillCombobox: fillCombobox, waitForSelectOptions: waitForSelectOptions, attachFile: attachFile,
     snapshot: snapshot, restore: restore, highlight: highlight, unhighlight: unhighlight, unhighlightAll: unhighlightAll,
-    focusField: focusField, optionTextFor: optionTextFor, sleep: sleep, clean: clean
+    focusField: focusField, optionTextFor: optionTextFor, sleep: sleep, clean: clean,
+    syncWidget: syncWidget, fillPrompt: fillPrompt, sectionHeading: sectionHeading, isShown: isShown
   };
 })(globalThis);

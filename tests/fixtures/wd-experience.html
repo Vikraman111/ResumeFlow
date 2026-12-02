@@ -1,0 +1,92 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Software Engineering Intern - Hooli Careers</title>
+<style>
+body{font-family:sans-serif;max-width:820px;margin:20px auto}.fld{margin:10px 0}.fld>label,.lbl{display:block;font-weight:600;margin-bottom:3px}
+input[type=text],textarea{padding:6px;width:100%}.block{border:1px solid #ccc;padding:10px;margin:8px 0}
+.pills{list-style:none;padding:0;margin:4px 0;display:flex;gap:6px;flex-wrap:wrap}.pills li{background:#e8ecfb;border-radius:10px;padding:2px 8px}
+.popup{border:1px solid #888;background:#fff;max-width:300px}.popup div{padding:4px 8px;cursor:pointer}
+</style></head>
+<body>
+<h1>Software Engineering Intern</h1>
+<h2>My Experience</h2>
+
+<div data-automation-id="workExperienceSection">
+  <h3>Work Experience</h3>
+  <div id="wlist"></div>
+  <button type="button" data-automation-id="add-button" aria-label="Add Work Experience" id="addw">Add</button>
+</div>
+
+<div data-automation-id="educationSection">
+  <h3>Education</h3>
+  <div id="elist"></div>
+  <button type="button" data-automation-id="add-button" aria-label="Add Education" id="adde">Add</button>
+</div>
+
+<div data-automation-id="skillsSection">
+  <h3>Skills</h3>
+  <div data-automation-id="formField-skills">
+    <label for="skills" class="lbl">Type to Add Skills</label>
+    <div data-automation-id="multiSelectContainer">
+      <ul class="pills" id="skill-pills"></ul>
+      <input type="text" id="skills" data-uxi-widget-type="selectinput" placeholder="Search">
+    </div>
+  </div>
+</div>
+
+<script>
+const SKILLS = ['Java', 'JavaScript', 'Spring Boot', 'Spring Framework', 'SQL', 'MySQL', 'Python', 'Kafka'];
+const FIELDS = ['Computer Engineering', 'Computer Science', 'Electronics and Communication', 'Mechanical Engineering'];
+// Workday-style prompt: type, press Enter, click one of the matches; the choice becomes a pill.
+function prompt(input, catalogue, pills, multi) {
+  let pop = null;
+  const close = () => { if (pop) { pop.remove(); pop = null; } };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') return close();
+    if (e.key !== 'Enter') return;
+    close();
+    const q = input.value.toLowerCase();
+    pop = document.createElement('div'); pop.className = 'popup'; pop.setAttribute('role', 'listbox');
+    const hits = catalogue.filter((c) => c.toLowerCase().includes(q));
+    if (!hits.length) { const none = document.createElement('div'); none.textContent = 'No Items.'; pop.append(none); }
+    hits.forEach((c) => {
+      const o = document.createElement('div'); o.setAttribute('data-automation-id', 'promptOption'); o.setAttribute('role', 'option'); o.textContent = c;
+      o.addEventListener('click', () => {
+        if (!multi) pills.textContent = '';
+        const li = document.createElement('li'); li.textContent = c; pills.append(li);
+        input.value = ''; close();
+      });
+      pop.append(o);
+    });
+    setTimeout(() => input.parentElement.append(pop), 150); // results arrive a moment later
+  });
+}
+prompt(document.getElementById('skills'), SKILLS, document.getElementById('skill-pills'), true);
+
+let wn = 0, en = 0;
+document.getElementById('addw').addEventListener('click', () => {
+  wn++;
+  const b = document.createElement('div'); b.className = 'block';
+  b.innerHTML = `<h4>Work Experience ${wn}</h4>
+    <div class="fld"><label for="jt${wn}">Job Title*</label><input type="text" id="jt${wn}"></div>
+    <div class="fld"><label for="co${wn}">Company*</label><input type="text" id="co${wn}"></div>
+    <div class="fld"><label for="loc${wn}">Location</label><input type="text" id="loc${wn}"></div>
+    <div class="fld"><label><input type="checkbox" id="cur${wn}"> I currently work here</label></div>
+    <div class="fld"><label for="from${wn}">From*</label><input type="month" id="from${wn}"></div>
+    <div class="fld"><label for="rd${wn}">Role Description</label><textarea id="rd${wn}"></textarea></div>`;
+  setTimeout(() => document.getElementById('wlist').append(b), 300);
+});
+document.getElementById('adde').addEventListener('click', () => {
+  en++;
+  const b = document.createElement('div'); b.className = 'block';
+  b.innerHTML = `<h4>Education ${en}</h4>
+    <div class="fld"><label for="sch${en}">School or University*</label><input type="text" id="sch${en}"></div>
+    <div class="fld"><label for="deg${en}">Degree*</label><select id="deg${en}"><option value="">Select One</option><option>High School / Secondary</option><option>Bachelor's Degree</option><option>Master's Degree</option></select></div>
+    <div class="fld"><label for="fos${en}">Field of Study</label><ul class="pills" id="fosp${en}"></ul><input type="text" id="fos${en}" data-uxi-widget-type="selectinput" placeholder="Search"></div>
+    <div class="fld"><label for="to${en}">To (Actual or Expected)</label><input type="text" id="to${en}" placeholder="YYYY" maxlength="4"></div>`;
+  setTimeout(() => {
+    document.getElementById('elist').append(b);
+    prompt(b.querySelector('#fos' + en), FIELDS, b.querySelector('#fosp' + en), false);
+  }, 300);
+});
+</script>
+</body></html>

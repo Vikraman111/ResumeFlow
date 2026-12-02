@@ -129,7 +129,9 @@
           <button class="btn small" id="ai-consent-btn" type="button">Allow</button>
         </div>
         <div class="row gap" id="ai-test-row">
-          <button class="btn primary" id="ai-test" type="button">Test connection</button>
+          <button class="btn primary" id="ai-save" type="button" disabled>Save</button>
+          <button class="btn" id="ai-test" type="button">Test connection</button>
+          <span id="ai-save-state" class="test-out" aria-live="polite"></span>
           <span id="ai-test-out" class="test-out" aria-live="polite"></span>
         </div>
         <p class="privacy">Only the open questions and options from the form, the job description, and a short profile summary are sent: name, city, education, skills, experience, CTC, notice period and preferences. Category, PwD status, date of birth, parents' names, address, phone and email are never sent with form questions. Password, OTP, Aadhaar, PAN and bank fields are never touched.</p>

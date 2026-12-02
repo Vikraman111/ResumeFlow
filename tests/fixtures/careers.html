@@ -1,0 +1,115 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>AI Engineer - Apply - Initech Careers</title>
+<style>
+body{font-family:sans-serif;max-width:900px;margin:20px auto}.row{display:flex;gap:10px;flex-wrap:wrap}.fld{margin:8px 0;min-width:250px}.fld>label,.lbl{display:block;font-weight:600;margin-bottom:3px}
+input[type=text]{padding:6px;width:220px}select{padding:6px}.job{background:#f4f4f4;padding:12px;margin:10px 0}
+/* select2-style widget */
+.select2-hidden-accessible{border:0!important;clip:rect(0 0 0 0)!important;height:1px!important;margin:-1px!important;overflow:hidden!important;padding:0!important;position:absolute!important;width:1px!important}
+.select2-selection{display:inline-block;min-width:220px;border:1px solid #888;padding:6px;cursor:pointer;background:#fff}
+.select2-dropdown{position:absolute;background:#fff;border:1px solid #888;z-index:10;width:240px}
+.select2-dropdown ul{max-height:120px;overflow:auto;margin:0;padding:0;list-style:none}.select2-results__option{padding:3px 6px}
+</style></head>
+<body>
+<h1>AI Engineer</h1>
+
+<h2>Personal Information</h2>
+<div class="row">
+  <div class="fld"><label for="prefix">Prefix</label><select id="prefix" class="w"><option value="">— Make a Selection —</option><option>Mr.</option><option>Mrs.</option><option>Ms.</option><option>Dr.</option></select></div>
+  <div class="fld"><label for="fn">First Name*</label><input type="text" id="fn"></div>
+  <div class="fld"><label for="ln">Last Name*</label><input type="text" id="ln"></div>
+</div>
+<div class="row">
+  <div class="fld"><label for="hcountry">Country*</label><select id="hcountry" class="w countries"><option value="">— Make a Selection —</option></select></div>
+  <div class="fld"><label for="hcity">City*</label><input type="text" id="hcity"></div>
+</div>
+
+<h2>Experience</h2>
+<div id="jobs">
+  <div class="job">
+    <h3>Professional Experience (1)*</h3>
+    <div class="row">
+      <div class="fld"><label for="emp1">Employer*</label><input type="text" id="emp1" name="emp"></div>
+      <div class="fld"><label for="tit1">Title*</label><input type="text" id="tit1" name="tit"></div>
+      <div class="fld"><label for="jc1">Country*</label><select id="jc1" name="jc" class="w countries"><option value="">— Make a Selection —</option></select></div>
+    </div>
+    <div class="row">
+      <div class="fld"><label for="city1">City*</label><input type="text" id="city1" name="city"></div>
+      <div class="fld"><label for="st1">State</label><select id="st1" name="st" class="w states quiet"><option value="">Please select a State/Province</option></select></div>
+      <div class="fld"><span class="lbl" id="sd1">Start Date (Month / Day / Year)*</span>
+        <div class="row" role="group" aria-labelledby="sd1">
+          <select aria-label="Month" name="sm" class="months"><option value=""></option></select>
+          <select aria-label="Day" name="sdd" class="days"><option value=""></option></select>
+          <input type="text" aria-label="Start Date Year" name="sy" style="width:70px">
+        </div>
+      </div>
+    </div>
+    <div class="fld"><span class="lbl" id="ed1">End Date (Month / Day / Year)</span>
+      <div class="row" role="group" aria-labelledby="ed1">
+        <select aria-label="Month" name="em" class="months"><option value=""></option></select>
+        <select aria-label="Day" name="edd" class="days"><option value=""></option></select>
+        <input type="text" aria-label="End Date Year" name="ey" style="width:70px">
+      </div>
+    </div>
+  </div>
+</div>
+<button type="button" id="addjob">+ Add Another</button>
+
+<script>
+const COUNTRIES = ['Afghanistan', 'Australia', 'Brazil', 'Canada', 'China', 'France', 'Germany', 'Indonesia', 'India', 'Ireland', 'Japan', 'Malaysia', 'Nepal', 'Singapore', 'Sri Lanka', 'United Arab Emirates', 'United Kingdom', 'United States'];
+const STATES = ['Andhra Pradesh', 'Delhi', 'Karnataka', 'Kerala', 'Maharashtra', 'Tamil Nadu', 'Telangana', 'West Bengal'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function fillOptions(scope) {
+  scope.querySelectorAll('select.countries').forEach((s) => COUNTRIES.forEach((c) => s.add(new Option(c, c))));
+  scope.querySelectorAll('select.states').forEach((s) => STATES.forEach((c) => s.add(new Option(c, c))));
+  scope.querySelectorAll('select.months').forEach((s) => MONTHS.forEach((m, i) => s.add(new Option(m, String(i + 1)))));
+  scope.querySelectorAll('select.days').forEach((s) => { for (let d = 1; d <= 31; d++) s.add(new Option(String(d), String(d))); });
+}
+// A select2-like widget: hides the real select, draws a box, list opens on mousedown, option picks on mouseup.
+// "quiet" widgets do not listen to the select's change event (so only driving the widget updates it).
+function widget(sel) {
+  sel.classList.add('select2-hidden-accessible');
+  sel.tabIndex = -1;
+  const box = document.createElement('span'); box.className = 'select2 select2-container';
+  const face = document.createElement('span'); face.className = 'select2-selection'; face.setAttribute('role', 'combobox'); face.tabIndex = 0;
+  const txt = document.createElement('span'); txt.className = 'select2-selection__rendered'; face.append(txt); box.append(face);
+  sel.after(box);
+  const render = () => { txt.textContent = sel.options[sel.selectedIndex].text; };
+  render();
+  if (!sel.classList.contains('quiet')) sel.addEventListener('change', render);
+  face.addEventListener('mousedown', (e) => { e.preventDefault(); open(); });
+  function open() {
+    close();
+    const dd = document.createElement('span'); dd.className = 'select2-dropdown';
+    const r = face.getBoundingClientRect(); dd.style.left = (r.left + scrollX) + 'px'; dd.style.top = (r.bottom + scrollY) + 'px';
+    const s = document.createElement('input'); s.className = 'select2-search__field'; dd.append(s);
+    const ul = document.createElement('ul'); ul.setAttribute('role', 'listbox'); dd.append(ul);
+    const list = () => {
+      ul.textContent = '';
+      [...sel.options].slice(1).filter((o) => o.text.toLowerCase().includes(s.value.toLowerCase())).forEach((o) => {
+        const li = document.createElement('li'); li.className = 'select2-results__option'; li.setAttribute('role', 'option'); li.textContent = o.text;
+        li.addEventListener('mouseup', () => { sel.value = o.value; render(); sel.dispatchEvent(new Event('change', { bubbles: true })); close(); });
+        ul.append(li);
+      });
+    };
+    s.addEventListener('input', list); list();
+    document.body.append(dd); s.focus();
+    window.__dd = dd;
+  }
+  function close() { if (window.__dd) { window.__dd.remove(); window.__dd = null; } }
+}
+const tpl = document.querySelector('.job').cloneNode(true);
+fillOptions(document);
+document.querySelectorAll('select.w').forEach(widget);
+let n = 1;
+document.getElementById('addjob').addEventListener('click', () => {
+  n++;
+  const b = tpl.cloneNode(true);
+  b.querySelector('h3').textContent = 'Professional Experience (' + n + ')*';
+  b.querySelectorAll('[id]').forEach((e) => { e.id = e.id.replace(/\d+$/, n); });
+  b.querySelectorAll('label[for]').forEach((e) => { e.htmlFor = e.htmlFor.replace(/\d+$/, n); });
+  b.querySelectorAll('[aria-labelledby]').forEach((e) => { e.setAttribute('aria-labelledby', e.getAttribute('aria-labelledby').replace(/\d+$/, n)); });
+  fillOptions(b);
+  setTimeout(() => { document.getElementById('jobs').append(b); b.querySelectorAll('select.w').forEach(widget); }, 300);
+});
+</script>
+</body></html>
