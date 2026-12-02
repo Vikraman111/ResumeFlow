@@ -1,0 +1,167 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Software Engineer - Apply - Initrode Careers India</title>
+<style>
+body{font-family:sans-serif;max-width:900px;margin:20px auto}.row{display:flex;gap:10px;flex-wrap:wrap}.fld{margin:8px 0;min-width:250px}.fld>label,.lbl{display:block;font-weight:600;margin-bottom:3px}
+input[type=text],input[type=tel]{padding:6px;width:220px}select{padding:6px}.blk{background:#f4f4f4;padding:12px;margin:10px 0}
+.select2-hidden-accessible{border:0!important;clip:rect(0 0 0 0)!important;height:1px!important;margin:-1px!important;overflow:hidden!important;padding:0!important;position:absolute!important;width:1px!important}
+.select2-selection{display:inline-block;min-width:220px;border:1px solid #888;padding:6px;cursor:pointer;background:#fff}
+.select2-dropdown{position:absolute;background:#fff;border:1px solid #888;z-index:10;width:240px}
+.select2-dropdown ul{max-height:120px;overflow:auto;margin:0;padding:0;list-style:none}.select2-results__option{padding:3px 6px}
+.iti{position:relative;display:inline-flex;align-items:center;gap:4px}.iti__selected-flag{border:1px solid #888;padding:6px;background:#fff;cursor:pointer}
+.iti__country-list{position:absolute;top:100%;left:0;background:#fff;border:1px solid #888;list-style:none;margin:0;padding:0;z-index:10}.iti__country-list li{padding:3px 8px;cursor:pointer}.iti__hide{display:none}
+</style></head>
+<body>
+<!-- iCIMS-style profile form. What makes it hard (all things real iCIMS forms do):
+     - Country lists arrive late (a moment after the block exists), so a first pass finds no options;
+     - State and City stay locked until a Country is picked, and City is cleared when the State list reloads;
+     - a new job block shows Title and dates first; Employer, Country, City and State unlock ~1.2 s later;
+     - the phone box keeps its dialling country in a flag picker that defaults to +1. -->
+<h1>Software Engineer</h1>
+
+<h2>Personal Information</h2>
+<div class="row">
+  <div class="fld"><label for="fn">First Name*</label><input type="text" id="fn"></div>
+  <div class="fld"><label for="ln">Last Name*</label><input type="text" id="ln"></div>
+</div>
+<div class="blk">
+  <h3>Phones (1)*</h3>
+  <div class="fld"><label for="phone">Number*</label>
+    <div class="iti iti--separate-dial-code">
+      <div class="iti__flag-container">
+        <div class="iti__selected-flag" role="combobox" tabindex="0" title="United States: +1"><div class="iti__flag iti__us"></div><div class="iti__selected-dial-code">+1</div></div>
+        <ul class="iti__country-list iti__hide" role="listbox">
+          <li class="iti__country" data-country-code="us" data-dial-code="1" role="option">United States (+1)</li>
+          <li class="iti__country" data-country-code="gb" data-dial-code="44" role="option">United Kingdom (+44)</li>
+          <li class="iti__country" data-country-code="in" data-dial-code="91" role="option">India (+91)</li>
+        </ul>
+      </div>
+      <input type="tel" id="phone" autocomplete="off">
+    </div>
+  </div>
+</div>
+
+<div class="blk" id="addr">
+  <h3>Addresses (1)*</h3>
+  <div class="row">
+    <div class="fld"><label for="atype">Type*</label><select id="atype"><option value=""></option><option>Home</option><option>Work</option></select></div>
+    <div class="fld"><label for="a1">Address*</label><input type="text" id="a1"></div>
+    <div class="fld"><label for="a2">Address 2</label><input type="text" id="a2"></div>
+  </div>
+  <div class="row">
+    <div class="fld"><label for="hcity">City*</label><input type="text" id="hcity" class="dep" disabled></div>
+    <div class="fld"><label for="zip">Zip/Postal Code*</label><input type="text" id="zip"></div>
+    <div class="fld"><label for="hcountry">Country*</label><select id="hcountry" class="w countries"><option value="">— Make a Selection —</option></select></div>
+    <div class="fld"><label for="hstate">State/Province*</label><select id="hstate" class="w states dep" disabled><option value="">Please select a State/Province</option></select></div>
+  </div>
+</div>
+
+<h2>Work Experience</h2>
+<div id="jobs"></div>
+<a href="#" id="addjob">Add More (Professional Experience)</a>
+
+<script>
+const COUNTRIES = ['Australia', 'Canada', 'Germany', 'India', 'Singapore', 'United Kingdom', 'United States'];
+const STATES = ['Delhi', 'Karnataka', 'Kerala', 'Maharashtra', 'Tamil Nadu', 'Telangana'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// select2-like widget (list opens on mousedown, option picks on mouseup)
+function widget(sel) {
+  sel.classList.add('select2-hidden-accessible'); sel.tabIndex = -1;
+  const box = document.createElement('span'); box.className = 'select2 select2-container';
+  const face = document.createElement('span'); face.className = 'select2-selection'; face.setAttribute('role', 'combobox'); face.tabIndex = 0;
+  const txt = document.createElement('span'); txt.className = 'select2-selection__rendered'; face.append(txt); box.append(face);
+  sel.after(box);
+  const render = () => { txt.textContent = sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text : ''; };
+  sel.__render = render; render();
+  sel.addEventListener('change', render);
+  face.addEventListener('mousedown', (e) => { e.preventDefault(); if (sel.disabled) return; open(); });
+  function open() {
+    close();
+    const dd = document.createElement('span'); dd.className = 'select2-dropdown';
+    const r = face.getBoundingClientRect(); dd.style.left = (r.left + scrollX) + 'px'; dd.style.top = (r.bottom + scrollY) + 'px';
+    const s = document.createElement('input'); s.className = 'select2-search__field'; dd.append(s);
+    const ul = document.createElement('ul'); ul.setAttribute('role', 'listbox'); dd.append(ul);
+    const list = () => {
+      ul.textContent = '';
+      [...sel.options].slice(1).filter((o) => o.text.toLowerCase().includes(s.value.toLowerCase())).forEach((o) => {
+        const li = document.createElement('li'); li.className = 'select2-results__option'; li.setAttribute('role', 'option'); li.textContent = o.text;
+        li.addEventListener('mouseup', () => { sel.value = o.value; render(); sel.dispatchEvent(new Event('change', { bubbles: true })); close(); });
+        ul.append(li);
+      });
+    };
+    s.addEventListener('input', list); list();
+    document.body.append(dd); s.focus(); window.__dd = dd;
+  }
+  function close() { if (window.__dd) { window.__dd.remove(); window.__dd = null; } }
+}
+// Country list arrives from the "server" a while after the block exists.
+function loadCountries(sel, ms) { setTimeout(() => { COUNTRIES.forEach((c) => sel.add(new Option(c, c))); sel.__render(); }, ms); }
+// Picking a Country: State and City lock, State list reloads, City is cleared, then both unlock.
+function cascade(scope, country) {
+  country.addEventListener('change', () => {
+    const st = scope.querySelector('select.states'), city = scope.querySelector('input.dep');
+    st.disabled = true; city.disabled = true;
+    setTimeout(() => {
+      while (st.options.length > 1) st.remove(1);
+      if (country.value) STATES.forEach((c) => st.add(new Option(c, c)));
+      st.value = ''; st.__render(); city.value = '';
+      st.disabled = false; city.disabled = false;
+    }, 600);
+  });
+}
+const hc = document.getElementById('hcountry');
+widget(hc); widget(document.getElementById('hstate'));
+loadCountries(hc, 2600);
+cascade(document.getElementById('addr'), hc);
+
+// phone flag picker
+const iti = document.querySelector('.iti'), itiList = iti.querySelector('.iti__country-list'), itiSel = iti.querySelector('.iti__selected-flag');
+itiSel.addEventListener('click', () => itiList.classList.toggle('iti__hide'));
+itiList.querySelectorAll('li').forEach((li) => li.addEventListener('click', () => {
+  itiSel.querySelector('.iti__flag').className = 'iti__flag iti__' + li.dataset.countryCode;
+  itiSel.querySelector('.iti__selected-dial-code').textContent = '+' + li.dataset.dialCode;
+  itiSel.title = li.textContent; itiList.classList.add('iti__hide');
+}));
+
+let n = 0;
+function addJob() {
+  n++;
+  const b = document.createElement('div'); b.className = 'blk job';
+  b.innerHTML = `<h3>Professional Experience (${n})*</h3>
+    <div class="row">
+      <div class="fld"><label for="emp${n}">Employer*</label><input type="text" id="emp${n}" class="late" disabled></div>
+      <div class="fld"><label for="tit${n}">Title*</label><input type="text" id="tit${n}"></div>
+      <div class="fld"><label for="jc${n}">Country*</label><select id="jc${n}" class="w countries late" disabled><option value="">— Make a Selection —</option></select></div>
+    </div>
+    <div class="row">
+      <div class="fld"><label for="city${n}">City*</label><input type="text" id="city${n}" class="dep late" disabled></div>
+      <div class="fld"><label for="st${n}">State</label><select id="st${n}" class="w states dep late" disabled><option value="">Please select a State/Province</option></select></div>
+      <div class="fld"><span class="lbl" id="sd${n}">Start Date (Month / Day / Year)*</span>
+        <div class="row" role="group" aria-labelledby="sd${n}">
+          <select aria-label="Month" name="sm" class="months"><option value=""></option></select>
+          <select aria-label="Day" name="sdd" class="days"><option value=""></option></select>
+          <input type="text" aria-label="Start Date Year" name="sy" style="width:70px">
+        </div>
+      </div>
+    </div>
+    <div class="fld"><span class="lbl" id="ed${n}">End Date (Month / Day / Year)</span>
+      <div class="row" role="group" aria-labelledby="ed${n}">
+        <select aria-label="Month" name="em" class="months"><option value=""></option></select>
+        <select aria-label="Day" name="edd" class="days"><option value=""></option></select>
+        <input type="text" aria-label="End Date Year" name="ey" style="width:70px">
+      </div>
+    </div>`;
+  b.querySelectorAll('select.months').forEach((s) => MONTHS.forEach((m, i) => s.add(new Option(m, String(i + 1)))));
+  b.querySelectorAll('select.days').forEach((s) => { for (let d = 1; d <= 31; d++) s.add(new Option(String(d), String(d))); });
+  document.getElementById('jobs').append(b);
+  b.querySelectorAll('select.w').forEach(widget);
+  const jc = b.querySelector('select.countries');
+  cascade(b, jc);
+  // the block's own fields unlock a moment later; the country list later still
+  setTimeout(() => { b.querySelectorAll('.late').forEach((e) => { if (!e.classList.contains('dep')) e.disabled = false; }); }, 1200);
+  loadCountries(jc, 2600);
+}
+addJob();
+document.getElementById('addjob').addEventListener('click', (e) => { e.preventDefault(); setTimeout(addJob, 300); });
+</script>
+</body></html>

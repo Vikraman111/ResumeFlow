@@ -5,7 +5,8 @@
   var RF = g.RF = g.RF || {};
   var M, D;
 
-  var state = RF.state = RF.state || { running: false, items: [], refs: {}, seen: {}, data: null, observer: null, armedUntil: 0, tracked: false };
+  var state = RF.state = RF.state || { running: false, items: [], refs: {}, seen: {}, asked: {}, data: null, observer: null, armedUntil: 0, tracked: false };
+  state.asked = state.asked || {};
 
   // Fill dependent fields first (country before state, state before city...)
   var ORDER = ['countryCode', 'address.current.country', 'address.permanent.country', 'address.current.state', 'address.permanent.state', 'address.current.district', 'address.permanent.district', 'address.current.city', 'address.permanent.city'];
@@ -138,10 +139,21 @@
 
   // ---------- repeated sections ----------
   // Number repeated work / education blocks in page order so entry #2 gets the second job.
+  // Page order. Not the order we first met each field: fields that unlock late (iCIMS job blocks)
+  // are met last, and numbering blocks by that put job 2's City into a "job 3" that doesn't exist.
+  function elOf(w) { var r = w.ref || {}; return r.el || (r.members && r.members[0]) || r.box || null; }
+  function byPage(a, b) {
+    var x = elOf(a), y = elOf(b);
+    if (x && y && x !== y) {
+      var pos = x.compareDocumentPosition(y);
+      if (!(pos & Node.DOCUMENT_POSITION_DISCONNECTED)) return pos & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+    }
+    return uidNum(a.d.uid) - uidNum(b.d.uid);
+  }
   function assignGroups(list) {
     var groups = { exp: 0, edu: 0 };
     var seen = { exp: {}, edu: {} }, idx = { exp: -1, edu: -1 };
-    list.slice().sort(function (a, b) { return uidNum(a.d.uid) - uidNum(b.d.uid); }).forEach(function (w) {
+    list.slice().sort(byPage).forEach(function (w) {
       if (!w.key) return;
       var fam = /^exp\./.test(w.key) ? 'exp' : /^edu\.auto\./.test(w.key) ? 'edu' : null;
       if (!fam) return;
@@ -195,10 +207,48 @@
     if (state.running) return { busy: true };
     state.running = true;
     try {
-      return await fillInner(opts || {}, 0);
+      opts = opts || {};
+      var stats = await fillInner(opts, 0);
+      if (stats && stats.fields && !opts.noSettle) await settle(opts, stats);
+      return stats;
     } finally {
       state.running = false;
     }
+  }
+
+  // Many forms keep building after our first pass: a new job block's dropdowns attach a moment
+  // later, a State list reloads after Country, a section re-renders and drops what was typed.
+  // Wait for the page to go quiet, then do the "second press" ourselves: refill anything empty
+  // that the profile can answer, including values the site cleared. Up to 4 rounds while each one
+  // still fills something (a Country can unlock State, which can unlock City).
+  async function settle(opts, stats) {
+    var late = 0;
+    for (var round = 0; round < 4; round++) { // stops as soon as a round changes nothing
+      await D.waitQuiet(700, 4000);
+      var lost = dropLost();
+      var next = await fillInner({ top: opts.top, auto: true, verify: true }, 1);
+      late += next.filled || 0;
+      ['filled', 'profile', 'saved', 'ai', 'resume'].forEach(function (s) { stats[s] += next[s] || 0; });
+      if (next.aiError && !stats.aiError) stats.aiError = next.aiError;
+      if (!next.filled && !lost) break;
+    }
+    if (late) RF.ui.toast('Filled ' + late + ' more field' + (late === 1 ? '' : 's') + ' that loaded late', 'success', 3500);
+  }
+  // Forget filled rows whose field the site removed or emptied, so the next pass fills them again.
+  function dropLost() {
+    var n = 0;
+    state.items = state.items.filter(function (it) {
+      if (it.source === 'manual' || it.source === 'resume' || it.source === 'undone') return true;
+      var ref = state.refs[it.uid];
+      var el = ref && (ref.el || (ref.members && ref.members[0]));
+      if (!el || !el.isConnected) { n++; return false; }
+      if (ref.kind === 'radio' || ref.kind === 'checkbox' || ref.kind === 'checkboxGroup') return true;
+      if (ref.kind === 'text' && D.isPrompt(el, it.label)) return true; // picked values live in pills, the box is empty by design
+      var gone = !filled(D.currentValue(ref)) || (ref.box && it.value && !D.widgetShows(ref.box, it.value));
+      if (gone) { n++; D.unhighlight(ref); return false; }
+      return true;
+    });
+    return n;
   }
 
   async function fillInner(opts, depth) {
@@ -250,7 +300,7 @@
       expHasMonthsField: all.some(function (w) { return w.key === 'career.exp' && /month/i.test(w.d.label) && !/year/i.test(w.d.label); }),
       expHasYearsField: all.some(function (w) { return w.key === 'career.exp' && /year|yrs/i.test(w.d.label) && !/month/i.test(w.d.label); })
     };
-    work.sort(function (a, b) { return orderOf(a.key) - orderOf(b.key) || uidNum(a.d.uid) - uidNum(b.d.uid); });
+    work.sort(function (a, b) { return orderOf(a.key) - orderOf(b.key) || byPage(a, b); });
 
     // 2. profile rules
     var leftovers = [];
@@ -267,12 +317,13 @@
         continue;
       }
       var res = w.key ? M.resolve(w.key, w.d, P, ctx) : null;
+      if (res && w.d.itiWidget && /^contact\.(phone|altPhone)$/.test(w.key)) await D.setDialCountry(w.ref.el, 'in', '+91');
       if (res) {
         var r = await apply(w.ref, w.d, res.values, res.numeric);
         if (r.ok) {
           items.push({ uid: w.d.uid, label: labelFor(w.d), value: display(r.shown), source: 'profile', key: w.key, canUndo: true, snap: snap });
           D.highlight(w.ref, 'profile'); stats.profile++;
-          if (w.ref.kind === 'select' && /country/.test(w.key)) await D.sleep(400); // let dependent lists load
+          if (w.ref.kind === 'select' && /country/i.test(w.key)) await D.waitQuiet(400, 2000); // let the State list reload
           continue;
         }
       }
@@ -306,12 +357,14 @@
     // 4. AI — only for real questions the rules could not answer
     var cfg = RF.providers.resolve(settings.ai);
     var aiCandidates = stillOpen.filter(function (w) {
+      if (opts.verify && state.asked[w.d.uid]) return false;
       return !w.noAI && w.d.label && w.d.label.length >= 3 && !w.d.datePart && M.looksLikeQuestion(w.d) && !(w.d.kind === 'checkbox' && /agree|accept|consent|terms|privacy|confirm|declare|certify|acknowledge/i.test(w.d.label));
     });
     var aiAnswered = {};
     if (settings.fill.useAI && RF.providers.isReady(cfg) && aiCandidates.length) {
       RF.ui.toast('Asking ' + cfg.short + ' about ' + aiCandidates.length + ' question' + (aiCandidates.length > 1 ? 's' : '') + '…', 'info', 8000);
       try {
+        aiCandidates.slice(0, 30).forEach(function (w) { state.asked[w.d.uid] = true; });
         var questions = aiCandidates.slice(0, 30).map(function (w) {
           var q = { id: w.d.uid, question: w.d.label, type: aiTypeOf(w.d) };
           if (w.d.options && w.d.options.length) q.options = w.d.options.filter(function (o) { return o.text && !/^(select|choose|--|please)/i.test(o.text); }).slice(0, 40).map(function (o) { return o.text; });
@@ -363,7 +416,7 @@
       if (more) {
         var famRe = more === 'exp' ? /^exp\./ : /^edu\.auto\./;
         var famFields = all.filter(function (w) { return w.key && famRe.test(w.key); });
-        var lastOfFam = famFields.slice().sort(function (a, b) { return uidNum(b.d.uid) - uidNum(a.d.uid); })[0];
+        var lastOfFam = famFields.slice().sort(byPage).pop();
         var anchor = lastOfFam && (lastOfFam.ref.el || (lastOfFam.ref.members && lastOfFam.ref.members[0]));
         var btn = findAddButton(more, anchor);
         if (btn) {
@@ -382,7 +435,7 @@
     }
 
     if (settings.fill.showPanel !== false && (state.items.length || stats.fields)) showPanel(stats);
-    if (!opts.auto || stats.filled) {
+    if (!opts.verify && (!opts.auto || stats.filled)) {
       var msg = 'Filled ' + stats.filled + ' field' + (stats.filled === 1 ? '' : 's') + (stats.needs ? ', ' + stats.needs + ' need you' : '') + (stats.skippedExisting ? '. Kept ' + stats.skippedExisting + ' you had already filled' : '');
       RF.ui.toast(stats.aiError ? msg + '. AI: ' + stats.aiError : msg, stats.aiError ? 'warn' : 'success', stats.aiError ? 9000 : 3500);
     }
@@ -399,7 +452,7 @@
     var t0 = Date.now();
     while (Date.now() - t0 < ms) {
       await D.sleep(250);
-      if (familyCount(re) > before) { await D.sleep(400); return true; } // let the rest of the block render
+      if (familyCount(re) > before) { await D.waitQuiet(600, 3000); return true; } // let the rest of the block build
     }
     return false;
   }
@@ -433,7 +486,7 @@
       clearTimeout(timer);
       timer = setTimeout(checkForNewFields, 900);
     });
-    state.observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden', 'aria-hidden'] });
+    state.observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden', 'aria-hidden', 'disabled', 'readonly', 'aria-disabled'] });
   }
   function disarm() {
     if (state.observer) state.observer.disconnect();
@@ -544,7 +597,7 @@
     RF.ui.closePanel();
     RF.dom.unhighlightAll();
     disarm();
-    state.items = []; state.refs = {}; state.seen = {}; state.addFailed = {};
+    state.items = []; state.refs = {}; state.seen = {}; state.addFailed = {}; state.asked = {};
     return { cleared: true };
   }
 

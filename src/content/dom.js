@@ -559,6 +559,66 @@
     el.click();
   }
 
+  // Resolves once the page has made no DOM changes for quietMs (or after maxMs at the latest).
+  // Our own panel and highlights don't count. Used to let a site finish building a block,
+  // reloading a State list after Country, or re-rendering a section before we look again.
+  function waitQuiet(quietMs, maxMs) {
+    return new Promise(function (resolve) {
+      var t0 = Date.now(), last = t0;
+      var mo = new MutationObserver(function (muts) {
+        for (var i = 0; i < muts.length; i++) {
+          var m = muts[i], t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+          if (!t || (t.closest && t.closest('#' + HOST_ID))) continue;
+          if (m.type === 'attributes' && (m.attributeName === 'data-rf-mark' || (m.attributeName === 'style' && t.hasAttribute('data-rf-mark')))) continue;
+          last = Date.now(); return;
+        }
+      });
+      try { mo.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true }); } catch (e) { resolve(false); return; }
+      (function tick() {
+        var now = Date.now();
+        if (now - last >= quietMs || now - t0 >= maxMs) { mo.disconnect(); resolve(now - t0 < maxMs); }
+        else setTimeout(tick, 100);
+      })();
+    });
+  }
+
+  // International phone boxes (intl-tel-input, react-phone-input, react-phone-number-input) keep the
+  // dialling country in their own flag picker; typing the number never changes it, so a box that
+  // defaults to the US stays "+1". Pick the country there. iso = 'in'. Returns true when it shows it.
+  var DIAL_BOX = '.iti, .intl-tel-input, .react-tel-input, .PhoneInput';
+  function dialShows(box, iso, code) {
+    var dc = box.querySelector('.iti__selected-dial-code, .selected-dial-code');
+    if (dc && clean(dc.textContent)) return clean(dc.textContent).replace(/\s/g, '') === code;
+    var flag = box.querySelector('.iti__selected-flag .iti__flag, .iti__selected-country .iti__flag, .selected-flag .iti-flag, .selected-flag .flag');
+    if (flag) return flag.classList.contains('iti__' + iso) || flag.classList.contains(iso);
+    return null; // can't tell
+  }
+  async function setDialCountry(el, iso, code) {
+    var box = el.closest && el.closest(DIAL_BOX);
+    if (!box) return false;
+    var sel = box.querySelector('select');
+    if (sel) { // react-phone-number-input keeps a real (hidden) select
+      for (var i = 0; i < sel.options.length; i++) {
+        if (String(sel.options[i].value).toLowerCase() === iso) { if (sel.selectedIndex !== i) selectOption(sel, i); return true; }
+      }
+    }
+    if (dialShows(box, iso, code) === true) return true;
+    var opener = box.querySelector('.iti__selected-flag, .iti__selected-country, .iti__flag-container button, .selected-flag, .flag-dropdown');
+    if (!opener) return false;
+    clickLike(opener);
+    var t0 = Date.now(), item = null;
+    while (!item && Date.now() - t0 < 1500) {
+      item = box.querySelector('[data-country-code="' + iso + '"]:not(.iti__preferred)') || box.querySelector('[data-country-code="' + iso + '"]') ||
+        document.querySelector('.iti--container [data-country-code="' + iso + '"], .iti__dropdown-content [data-country-code="' + iso + '"]');
+      if (!item) await sleep(100);
+    }
+    if (!item) { fire(document.activeElement || document.body, 'keydown', KeyboardEvent, { key: 'Escape' }); return false; }
+    try { item.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
+    clickLike(item);
+    await sleep(150);
+    return dialShows(box, iso, code) !== false;
+  }
+
   function setChecked(el, want) {
     var on = el.checked || el.getAttribute('aria-checked') === 'true';
     if (on !== want) {
@@ -749,6 +809,7 @@
     setChecked: setChecked, fillCombobox: fillCombobox, waitForSelectOptions: waitForSelectOptions, attachFile: attachFile,
     snapshot: snapshot, restore: restore, highlight: highlight, unhighlight: unhighlight, unhighlightAll: unhighlightAll,
     focusField: focusField, optionTextFor: optionTextFor, sleep: sleep, clean: clean,
-    syncWidget: syncWidget, fillPrompt: fillPrompt, sectionHeading: sectionHeading, isShown: isShown
+    syncWidget: syncWidget, fillPrompt: fillPrompt, sectionHeading: sectionHeading, isShown: isShown,
+    waitQuiet: waitQuiet, setDialCountry: setDialCountry, widgetShows: widgetShows, isPrompt: isPrompt
   };
 })(globalThis);

@@ -187,6 +187,13 @@
     return null;
   }
 
+  function isDialList(opts) {
+    var real = (opts || []).filter(function (o) { return o && String(o.text || '').trim(); });
+    if (real.length < 10) return false;
+    var dial = real.filter(function (o) { return /\+\s?\d{1,4}\b/.test(o.text); }).length;
+    return dial / real.length >= 0.6;
+  }
+
   function acTokens(ac) { return lower(ac).split(' ').filter(Boolean); }
 
   // Returns { key, score } or null.
@@ -196,6 +203,9 @@
     var Lraw = lower(d.label);
     var ctxKey = contextKey(d, L);
     if (ctxKey) return ctxKey;
+    // A dropdown of dialling codes next to the phone box ("India (+91)", "+1 United States"),
+    // often with no label of its own.
+    if (d.kind === 'select' && isDialList(d.options)) return { key: 'countryCode', score: 70 };
     if (/^(name )?prefix$|salutation|honorific|^title$|^name title$/.test(L) && d.kind !== 'textarea') {
       var hasMr = (d.options || []).some(function (o) { return /^(mr|ms|mrs|miss|dr)\.?$/i.test(String(o.text || '').trim()); });
       if (!/title/.test(L) || hasMr) return { key: 'personal.prefix', score: 75 };
