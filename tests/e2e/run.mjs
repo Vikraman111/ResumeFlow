@@ -422,6 +422,20 @@ await check('options: AI changes wait for the Save button', async () => {
   assert.equal((await saved()).models.custom, 'mock-b');
   assert.equal(await opt.isEnabled('#ai-save'), false);
 });
+await check('options: dark theme survives saving another setting', async () => {
+  await opt.click('#theme [data-theme-choice="dark"]');
+  await opt.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'dark');
+  await opt.waitForTimeout(200);
+  // change something unrelated that saves the whole settings object
+  await opt.fill('#ai-model', 'mock-c');
+  await opt.click('#ai-save');
+  await opt.waitForFunction(() => document.querySelector('#ai-save-state').textContent === 'Saved');
+  await opt.waitForTimeout(300);
+  const th = await sw.evaluate(async () => (await chrome.storage.local.get('settings3')).settings3.ui.theme);
+  assert.equal(th, 'dark', 'saved theme');
+  assert.equal(await opt.evaluate(() => document.documentElement.getAttribute('data-theme')), 'dark', 'page theme');
+  await opt.click('#theme [data-theme-choice="system"]');
+});
 await check('options: conditional permanent-address fields', async () => {
   assert.equal(await opt.isVisible('#f_address_permanent_line1'), false);
   await opt.selectOption('#f_address_permanentSame', 'No');
