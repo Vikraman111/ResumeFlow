@@ -315,6 +315,32 @@ await check('careers: a required job detail missing from the profile is listed, 
   assert.ok(!needs.some((l) => /Experience \(1\)/.test(l)), needs.join(' | '));
 });
 
+// ---------- iCIMS-style form: late lists, locked State/City, late-unlocking job fields, flag phone ----------
+const ic = await context.newPage();
+await ic.goto(`http://localhost:${pA}/icims.html`);
+let icStats;
+await check('icims: one press fills fields that load or unlock late', async () => { icStats = await fillPage(ic); assert.ok(icStats.filled >= 20, JSON.stringify(icStats)); });
+const icShown = (sel) => ic.$eval(sel, (e) => e.nextElementSibling.textContent.trim());
+await check('icims: phone flag switched to India, number without code', async () => {
+  assert.equal(await ic.$eval('.iti__selected-dial-code', (e) => e.textContent), '+91');
+  assert.equal(await v(ic, '#phone'), '9876543210');
+});
+await check('icims: home address incl. late Country list and State/City unlocked after it', async () => {
+  assert.equal(await v(ic, '#a1'), 'Flat 4, 12 MG Road'); assert.equal(await v(ic, '#zip'), '600020');
+  assert.equal(await v(ic, '#hcountry'), 'India'); assert.equal(await icShown('#hcountry'), 'India');
+  assert.equal(await v(ic, '#hstate'), 'Tamil Nadu'); assert.equal(await icShown('#hstate'), 'Tamil Nadu');
+  assert.equal(await v(ic, '#hcity'), 'Chennai');
+});
+for (const [i, emp] of [[1, 'Infosys'], [2, 'Zoho']]) {
+  await check(`icims: job ${i} employer, country, state, city filled in the same press`, async () => {
+    assert.equal(await v(ic, '#emp' + i), emp);
+    assert.equal(await v(ic, '#jc' + i), 'India'); assert.equal(await icShown('#jc' + i), 'India');
+    assert.equal(await v(ic, '#st' + i), 'Tamil Nadu'); assert.equal(await icShown('#st' + i), 'Tamil Nadu');
+    assert.equal(await v(ic, '#city' + i), 'Chennai');
+  });
+}
+await check('icims: exactly two job blocks', async () => assert.equal(await ic.$$eval('.job', (b) => b.length), 2));
+
 // ---------- Workday "My Experience": sections start empty, skills are type-and-pick ----------
 const wx = await context.newPage();
 await wx.goto(`http://localhost:${pA}/wd-experience.html`);
