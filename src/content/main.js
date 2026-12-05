@@ -985,7 +985,7 @@
         }
         return;
       }
-      if (w.hasVal && !overwrite && !siteDefaultCode(w) && w.key !== 'exp.end' && !(w.d.prompt && w.d.multi)) {
+      if (w.hasVal && !overwrite && !siteDefaultCode(w) && w.key !== 'exp.end' && !(w.d.prompt && w.d.multi && /^skills\./.test(w.key || ''))) { // skills: add the missing ones next to existing tags
         // Something is already there and the user did not type it (byUser ran above): the site
         // pre-filled it (from a resume import, an old draft). The profile wins if it disagrees.
         var ownFill = /^(ai|profile|saved)$/.test((elOf(w) && elOf(w).getAttribute('data-rf-mark')) || ''); // written by ResumeFlow earlier, not by the user
