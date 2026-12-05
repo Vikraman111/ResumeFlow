@@ -22,6 +22,13 @@ input[type=text],textarea{padding:6px;width:100%}.block{border:1px solid #ccc;pa
   <button type="button" data-automation-id="add-button" aria-label="Add Education" id="adde">Add</button>
 </div>
 
+<!-- like the real Workday page: other sections with their own "Add" button (no Cancel) sit right below the jobs -->
+<div data-automation-id="websitePanelSet">
+  <h3>Websites</h3>
+  <div class="fld"><label for="web1">URL</label><input type="text" id="web1" data-automation-id="website"></div>
+  <button type="button" data-automation-id="add-button" aria-label="Add Websites">Add</button>
+</div>
+
 <div data-automation-id="skillsSection">
   <h3>Skills</h3>
   <div data-automation-id="formField-skills">

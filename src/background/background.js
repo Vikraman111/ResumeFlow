@@ -38,6 +38,7 @@ if (typeof importScripts === 'function') {
     switch (msg && msg.type) {
       case 'RF_FILL_TAB': return fillTab(msg.tabId);
       case 'RF_CLEAR_TAB': return clearTab(msg.tabId);
+      case 'RF_PANEL_TAB': return panelTab(msg.tabId);
       case 'RF_AI_ANSWER': return aiAnswer(msg.questions, msg.page || {});
       case 'RF_TRACK': return trackApplication(msg.app || {});
       case 'RF_SAVE_REPORT': return saveReport(msg.report);
@@ -83,17 +84,24 @@ if (typeof importScripts === 'function') {
     if (restricted(tab.url)) throw new Error('Browsers do not let extensions run on this page. Open a job application form and try again.');
     var all = await inject(tabId);
     var res = await runInFrames(tabId, all, { type: 'fill' });
-    var sum = { fields: 0, filled: 0, profile: 0, saved: 0, ai: 0, resume: 0, needs: 0, skippedExisting: 0, aiError: '', busy: false, error: '' };
+    var sum = { fields: 0, filled: 0, profile: 0, saved: 0, ai: 0, resume: 0, needs: 0, skippedExisting: 0, replaced: 0, aiError: '', busy: false, error: '' };
     res.forEach(function (r) {
       if (r.busy) sum.busy = true;
       if (r.error) sum.error = r.error;
-      ['fields', 'filled', 'profile', 'saved', 'ai', 'resume', 'needs', 'skippedExisting'].forEach(function (k) { sum[k] += r[k] || 0; });
+      ['fields', 'filled', 'profile', 'saved', 'ai', 'resume', 'needs', 'skippedExisting', 'replaced'].forEach(function (k) { sum[k] += r[k] || 0; });
       if (r.aiError) sum.aiError = r.aiError;
     });
     if (!sum.fields && !sum.busy && !sum.error) {
       await runInFrames(tabId, false, { type: 'toast', message: 'ResumeFlow: no form fields found on this page.', level: 'warn' }).catch(function () {});
     }
     return sum;
+  }
+
+  // Reopen the review panel after the user closed it (no filling).
+  async function panelTab(tabId) {
+    var res = [];
+    try { res = await runInFrames(tabId, true, { type: 'panel' }); } catch (e) { /* not injected: nothing filled here */ }
+    return { items: res.reduce(function (n, r) { return n + (r.items || 0); }, 0) };
   }
 
   async function clearTab(tabId) {
@@ -213,5 +221,5 @@ if (typeof importScripts === 'function') {
   }
 
   // Exposed for automated tests
-  g.__resumeflowTest = { fillTab: fillTab, aiAnswer: aiAnswer, parseResume: parseResume };
+  g.__resumeflowTest = { fillTab: fillTab, panelTab: panelTab, aiAnswer: aiAnswer, parseResume: parseResume };
 })(globalThis);

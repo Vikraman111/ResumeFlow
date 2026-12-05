@@ -1,0 +1,78 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Personal Info - Application Developer - Initrode Careers</title>
+<style>
+body{font-family:sans-serif;max-width:760px;margin:20px auto}.input-row{margin:12px 0}.input-row__label{display:block;font-weight:600;margin-bottom:3px}
+.cx-select-container{position:relative;display:flex}.cx-select-input,.input-row__control{padding:6px;width:300px}.phone-row{display:flex;gap:6px}
+.cx-select__list{position:absolute;top:100%;left:0;background:#fff;border:1px solid #888;z-index:5;max-height:160px;overflow:auto;width:320px}
+.cx-select__list-item{padding:4px 8px;cursor:pointer}
+</style></head>
+<body>
+<!-- Oracle Recruiting Cloud (Candidate Experience) style form. What makes it hard (as seen on the real site):
+     - every dropdown is a "cx-select" search box: an input role=combobox with aria-controls="<id>-listbox";
+     - its choices are a grid (role=grid > row > gridcell.cx-select__list-item), not role=option or li;
+     - City / Pin Code / State lists come from the server a moment after you type;
+     - "Title" (Mr./Ms.) shows no choices until it is opened, so nothing on the page says it is a salutation;
+     - the phone code picker is labelled only by the shared "Phone Number" and defaults to +1;
+     - names come pre-filled from Oracle's resume import, split wrongly ("Priya RK" -> last name "Rk"). -->
+<h1>Application Developer</h1>
+<h2>Contact Information</h2>
+<div class="input-row"><label class="input-row__label" for="lastName-1">Last Name *</label><input class="input-row__control" id="lastName-1" name="lastName" type="text" value="Sp"></div>
+<div class="input-row"><label class="input-row__label" for="firstName-2">First Name *</label><input class="input-row__control" id="firstName-2" name="firstName" type="text" value="PRIYA"></div>
+<div class="input-row"><label class="input-row__label" for="middleName-3">Middle Name</label><input class="input-row__control" id="middleName-3" name="middleName" type="text" value="S"></div>
+<div class="input-row"><label class="input-row__label" for="title-23">Title</label>
+  <div class="cx-select-container"><input autocomplete="none" name="title" id="title-23" type="text" role="combobox" aria-autocomplete="list" aria-haspopup="grid" aria-controls="title-23-listbox" aria-expanded="false" class="cx-select-input"></div></div>
+
+<div class="input-row">
+  <label class="input-row__label" id="phoneNumberGroupLabel">Phone Number</label>
+  <div class="input-row-composite__inputs phone-row" role="group" aria-labelledby="phoneNumberGroupLabel">
+    <span id="inputFieldLabel-cc" hidden>Country code</span>
+    <div class="cx-select-container"><input name="phoneNumber" id="country-codes-dropdownphoneNumber" type="text" role="combobox" aria-haspopup="grid" aria-controls="country-codes-dropdownphoneNumber-listbox" aria-labelledby="inputFieldLabel-cc phoneNumberGroupLabel" class="cx-select-input" value="+1" style="width:90px"></div>
+    <input type="tel" aria-label="Phone Number" class="input-row__control phone-row__input">
+  </div>
+</div>
+
+<h2>Address</h2>
+<div class="input-row"><label class="input-row__label" for="country-13">Country *</label>
+  <div class="cx-select-container"><input autocomplete="none" name="country" id="country-13" type="text" role="combobox" aria-haspopup="grid" aria-controls="country-13-listbox" class="cx-select-input" value="India"></div></div>
+<div class="input-row"><label class="input-row__label" for="addressLine1-14">Address Line 1</label><input class="input-row__control" id="addressLine1-14" name="addressLine1" type="text"></div>
+<div class="input-row"><label class="input-row__label" for="city-17">City or Town *</label>
+  <div class="cx-select-container"><input autocomplete="none" name="city" id="city-17" type="text" role="combobox" aria-haspopup="grid" aria-controls="city-17-listbox" class="cx-select-input"></div></div>
+<div class="input-row"><label class="input-row__label" for="postalCode-18">Pin Code *</label>
+  <div class="cx-select-container"><input autocomplete="none" name="postalCode" id="postalCode-18" type="text" role="combobox" aria-haspopup="grid" aria-controls="postalCode-18-listbox" class="cx-select-input"></div></div>
+<div class="input-row"><label class="input-row__label" for="region2-19">State *</label>
+  <div class="cx-select-container"><input autocomplete="none" name="region2" id="region2-19" type="text" role="combobox" aria-haspopup="grid" aria-controls="region2-19-listbox" class="cx-select-input"></div></div>
+
+<script>
+const LISTS = {
+  'title-23': { items: ['Mr.', 'DR.', 'Miss', 'Mrs.', 'Ms.', 'Professor'], remote: false },
+  'country-codes-dropdownphoneNumber': { items: ['+1 United States', '+44 United Kingdom', '+246 British Indian Ocean Territory', '+91 India'], remote: false },
+  'country-13': { items: ['India', 'Indonesia', 'United States'], remote: false },
+  'city-17': { items: ['Chengalpattu, TAMIL NADU', 'CHENNAI, TAMIL NADU', 'BENGALURU, KARNATAKA', 'Kochi, KERALA'], remote: true },
+  'postalCode-18': { items: ['560001', '560034', '600020', '600021'], remote: true },
+  'region2-19': { items: ['KARNATAKA', 'KERALA', 'TAMIL NADU', 'TELANGANA'], remote: true }
+};
+window.__picks = {};
+Object.keys(LISTS).forEach((id) => {
+  const el = document.getElementById(id), cfg = LISTS[id];
+  let timer = null;
+  const close = () => { const lb = document.getElementById(id + '-listbox'); if (lb) lb.remove(); el.setAttribute('aria-expanded', 'false'); };
+  const open = (q) => {
+    close();
+    const hits = cfg.items.filter((t) => t.toLowerCase().includes((q || '').toLowerCase()));
+    if (!hits.length) return;
+    const lb = document.createElement('div'); lb.id = id + '-listbox'; lb.className = 'cx-select__list'; lb.setAttribute('role', 'grid');
+    hits.forEach((t) => {
+      const row = document.createElement('div'); row.setAttribute('role', 'row');
+      const cell = document.createElement('div'); cell.setAttribute('role', 'gridcell'); cell.className = 'cx-select__list-item'; cell.textContent = t;
+      cell.addEventListener('click', () => { el.value = t; window.__picks[id] = (window.__picks[id] || 0) + 1; close(); });
+      row.append(cell); lb.append(row);
+    });
+    el.parentElement.append(lb); el.setAttribute('aria-expanded', 'true');
+  };
+  // typing searches (the server answers after a while); clicking or ArrowDown shows the whole list
+  el.addEventListener('input', () => { clearTimeout(timer); const q = el.value; timer = setTimeout(() => open(q), cfg.remote ? 1400 : 250); });
+  el.addEventListener('click', () => { if (!cfg.remote) open(''); });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowDown' && !cfg.remote) open(''); });
+});
+</script>
+</body></html>

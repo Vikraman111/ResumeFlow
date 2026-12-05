@@ -1,0 +1,100 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Backend Engineer - Apply - Initech Careers</title>
+<meta property="og:site_name" content="Initech">
+<style>
+body{font-family:sans-serif;max-width:820px;margin:20px auto}.fld{margin:10px 0}.fld label,.lbl{display:block;font-weight:600;margin-bottom:3px}
+input[type=text],textarea{padding:6px;width:100%}ul.sel{list-style:none;margin:0 0 4px;padding:0;display:flex;gap:6px}
+ul.sel li{background:#eef;border-radius:12px;padding:2px 8px}.popup{border:1px solid #888;background:#fff}
+</style></head>
+<body>
+<!-- Workday-style page. What makes it hard (all things real Workday does):
+     - every text box is replaced by a fresh element when it changes (React re-render), keeping its value;
+     - Country Phone Code is a "search and pick" box: the pick shows as a tag, the box itself stays empty,
+       and Workday pre-selects one from the country;
+     - more fields appear later on the same page (next step). -->
+<h1>Backend Engineer</h1>
+<div class="job-description"><p>Initech builds payment APIs in Java for millions of users across India.</p></div>
+
+<h2>Legal Name</h2>
+<div class="fld" data-automation-id="formField-legalName--firstName"><label for="gn">Given Name*</label><input type="text" class="redraw" id="gn" data-automation-id="legalNameSection_firstName"></div>
+<div class="fld" data-automation-id="formField-legalName--lastName"><label for="fn">Family Name*</label><input type="text" class="redraw" id="fn" data-automation-id="legalNameSection_lastName"></div>
+
+<h2>Phone</h2>
+<div class="fld" data-automation-id="formField-countryPhoneCode">
+  <label for="cpc">Country Phone Code*</label>
+  <div data-automation-id="multiSelectContainer">
+    <ul class="sel" data-automation-id="selectedItemList" id="cpc-pills"><li data-automation-id="selectedItem"><p data-automation-id="promptOption" data-automation-label="India (+91)">India (+91)</p><span data-automation-id="DELETE_charm">×</span></li></ul>
+    <input type="text" id="cpc" data-uxi-widget-type="selectinput" placeholder="Search" aria-required="true">
+  </div>
+</div>
+<div class="fld" data-automation-id="formField-phoneNumber"><label for="pn">Phone Number*</label><input type="text" class="redraw" id="pn" data-automation-id="phone-number"></div>
+
+<h2>Additional Phone</h2>
+<div class="fld" data-automation-id="formField-countryPhoneCode">
+  <label for="cpc2">Country Phone Code*</label>
+  <div data-automation-id="multiSelectContainer">
+    <ul class="sel" data-automation-id="selectedItemList" id="cpc2-pills"></ul>
+    <input type="text" id="cpc2" data-uxi-widget-type="selectinput" placeholder="Search" aria-required="true">
+  </div>
+</div>
+
+<h2>Work Phone</h2>
+<div class="fld" data-automation-id="formField-countryPhoneCode">
+  <label for="cpc3">Country Phone Code*</label>
+  <div data-automation-id="multiSelectContainer">
+    <ul class="sel" data-automation-id="selectedItemList" id="cpc3-pills"><li data-automation-id="selectedItem"><p data-automation-id="promptOption" data-automation-label="United States of America (+1)">United States of America (+1)</p><span data-automation-id="DELETE_charm">×</span></li></ul>
+    <input type="text" id="cpc3" data-uxi-widget-type="selectinput" placeholder="Search" aria-required="true">
+  </div>
+</div>
+
+<h2>Application Questions</h2>
+<div class="fld"><label for="why">Why do you want to join Initech?</label><textarea class="redraw" id="why"></textarea></div>
+<button type="button" id="more">Show more questions</button>
+<div id="later"></div>
+
+<script>
+// React-style re-render: a box that changed is swapped for a new element with the same value.
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (!el.classList || !el.classList.contains('redraw')) return;
+  setTimeout(() => {
+    if (!el.isConnected) return;
+    const n = el.cloneNode(true); n.value = el.value;
+    el.replaceWith(n);
+    window.__redraws = (window.__redraws || 0) + 1;
+  }, 40);
+}, true);
+
+const CODES = ['United States of America (+1)', 'British Indian Ocean Territory (+246)', 'India (+91)', 'United Kingdom (+44)'];
+function prompt(input, pills) {
+  let pop = null;
+  const close = () => { if (pop) { pop.remove(); pop = null; } };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') return close();
+    if (e.key !== 'Enter') return;
+    close();
+    const q = input.value.toLowerCase();
+    pop = document.createElement('div'); pop.className = 'popup'; pop.setAttribute('role', 'listbox');
+    const hits = CODES.filter((c) => c.toLowerCase().includes(q));
+    if (!hits.length) { const none = document.createElement('div'); none.textContent = 'No Items.'; pop.append(none); }
+    hits.forEach((c) => {
+      const o = document.createElement('div'); o.setAttribute('data-automation-id', 'promptOption'); o.setAttribute('role', 'option'); o.textContent = c;
+      o.addEventListener('click', () => {
+        pills.innerHTML = `<li data-automation-id="selectedItem"><p data-automation-id="promptOption" data-automation-label="${c}">${c}</p><span data-automation-id="DELETE_charm">×</span></li>`;
+        input.value = ''; close();
+        window.__picks = window.__picks || {}; window.__picks[input.id] = (window.__picks[input.id] || 0) + 1;
+      });
+      pop.append(o);
+    });
+    setTimeout(() => document.body.append(pop), 150);
+  });
+}
+prompt(document.getElementById('cpc'), document.getElementById('cpc-pills'));
+prompt(document.getElementById('cpc2'), document.getElementById('cpc2-pills'));
+prompt(document.getElementById('cpc3'), document.getElementById('cpc3-pills'));
+
+document.getElementById('more').addEventListener('click', () => setTimeout(() => {
+  document.getElementById('later').innerHTML = '<div class="fld"><label for="ctc">What is your expected CTC (in LPA)?</label><input type="text" class="redraw" id="ctc"></div>';
+}, 300));
+</script>
+</body></html>

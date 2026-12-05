@@ -341,6 +341,361 @@ for (const [i, emp] of [[1, 'Infosys'], [2, 'Zoho']]) {
 }
 await check('icims: exactly two job blocks', async () => assert.equal(await ic.$$eval('.job', (b) => b.length), 2));
 
+// ---------- your edits win (Workday re-renders, picked tags, closing the panel) ----------
+const panelOf = (page) => page.evaluate(() => {
+  const h = document.getElementById('resumeflow-ui-host'); const p = h && h.shadowRoot && h.shadowRoot.querySelector('.panel');
+  if (!p) return null;
+  return { text: p.textContent, needs: [...p.querySelectorAll('.item')].filter((i) => i.querySelector('.val.ph')).map((i) => i.querySelector('.lbl').textContent) };
+});
+const joinAsks = () => aiLog.filter((c) => c.url.endsWith('/chat/completions') && /join Initech/.test(JSON.stringify(c.body))).length;
+const we = await context.newPage();
+await we.goto(`http://localhost:${pA}/wd-edits.html`);
+const asksBefore = joinAsks();
+await check('workday edits: fill runs', async () => { const st = await fillPage(we); assert.ok(st.filled >= 4, JSON.stringify(st)); });
+await we.waitForTimeout(2500); // let the late-field pass finish
+await check('workday edits: names, phone and AI answer filled', async () => {
+  assert.equal(await v(we, '#gn'), 'Priya');
+  assert.equal(await v(we, '#fn'), 'Raman');
+  assert.equal(await v(we, '#pn'), '9876543210');
+  assert.match(await v(we, '#why'), /join Acme/);
+  assert.ok(await we.evaluate(() => window.__redraws >= 3), 'fields were re-drawn after filling');
+});
+await check('workday edits: a pre-picked phone code tag counts as filled (not "Needs you")', async () => {
+  const p = await panelOf(we);
+  assert.ok(p, 'panel shown');
+  assert.ok(!p.needs.some((l) => /phone code/i.test(l)), 'needs: ' + JSON.stringify(p.needs));
+  assert.equal(await we.$eval('#cpc-pills', (u) => u.textContent.replace('×', '').trim()), 'India (+91)');
+  assert.notEqual(await we.$eval('#cpc', (e) => e.getAttribute('data-rf-mark')), 'manual');
+  assert.equal(await we.evaluate(() => (window.__picks || {}).cpc || 0), 0, 'the existing pick was picked again');
+});
+await check('workday edits: an empty phone code box is searched by name and gets India (+91)', async () => {
+  assert.equal(await we.$eval('#cpc2-pills', (u) => u.textContent.replace('×', '').trim()), 'India (+91)');
+  assert.equal(await we.evaluate(() => window.__picks.cpc2), 1, 'picked once');
+});
+await check('workday edits: a phone code the site defaulted to +1 is switched to India (+91)', async () => {
+  assert.equal(await we.$eval('#cpc3-pills', (u) => u.textContent.replace('×', '').trim()), 'India (+91)');
+  assert.equal(await we.evaluate(() => window.__picks.cpc3), 1, 'picked once');
+});
+await check('workday edits: the AI question is asked once', async () => assert.equal(joinAsks() - asksBefore, 1));
+await check('workday edits: what you clear or retype stays, even after the page re-draws and more fields fill', async () => {
+  await we.fill('#gn', '');
+  await we.press('#gn', 'Tab');
+  await we.fill('#why', 'My own answer');
+  await we.press('#why', 'Tab');
+  await we.waitForTimeout(2500); // re-draw + the page watcher
+  assert.equal(await v(we, '#gn'), '', 'cleared name refilled');
+  assert.equal(await v(we, '#why'), 'My own answer', 'own answer overwritten');
+  await we.click('#more'); // a new step: fills by itself, with the late-field pass
+  await we.waitForFunction(() => document.querySelector('#ctc') && document.querySelector('#ctc').value === '9', null, { timeout: 8000 });
+  await we.waitForTimeout(3500);
+  assert.equal(await v(we, '#gn'), '', 'cleared name refilled by the next step');
+  assert.equal(await v(we, '#why'), 'My own answer', 'own answer overwritten by the next step');
+  assert.equal(joinAsks() - asksBefore, 1, 'AI asked again about a re-drawn question');
+});
+await check('workday edits: an edit to a box re-drawn before ResumeFlow looked again is still yours', async () => {
+  // the site swaps the box (no scan since), the user clears it, the site swaps it again on change
+  await we.evaluate(() => { const el = document.getElementById('fn'); const n = el.cloneNode(true); n.value = el.value; el.replaceWith(n); });
+  await we.fill('#fn', '');
+  await we.press('#fn', 'Tab');
+  await we.waitForTimeout(300);
+  await fillPage(we); // even pressing Fill again leaves it
+  await we.waitForTimeout(2500);
+  assert.equal(await v(we, '#fn'), '', 'cleared family name refilled');
+  assert.equal(await v(we, '#gn'), '', 'cleared given name refilled by Fill');
+});
+await check('workday edits: "Clear highlights" starts over, so Fill fills your cleared boxes again', async () => {
+  await sw.evaluate(async (u) => { const t = (await chrome.tabs.query({})).find((x) => x.url === u); await chrome.scripting.executeScript({ target: { tabId: t.id }, func: () => globalThis.RF.run({ type: 'clear' }) }); }, we.url());
+  await fillPage(we);
+  await we.waitForTimeout(2500);
+  assert.equal(await v(we, '#gn'), 'Priya');
+  assert.equal(await v(we, '#fn'), 'Raman');
+  assert.equal(await v(we, '#why'), 'My own answer', 'a box with your text is still kept');
+});
+
+// ---------- Oracle Recruiting Cloud: search boxes whose choices are a grid ----------
+const orc = await context.newPage();
+await orc.goto(`http://localhost:${pA}/oracle.html`);
+await check('oracle: fill runs', async () => { const st = await fillPage(orc); assert.ok(st.filled >= 7, JSON.stringify(st)); });
+await check('oracle: City, Pin Code and State picked from lists the server sends after typing', async () => {
+  assert.equal(await v(orc, '#city-17'), 'CHENNAI, TAMIL NADU');
+  assert.equal(await v(orc, '#postalCode-18'), '600020');
+  assert.equal(await v(orc, '#region2-19'), 'TAMIL NADU');
+});
+await check('oracle: "Title" is Mr./Ms. (not the job title)', async () => assert.equal(await v(orc, '#title-23'), 'Ms.'));
+await check('oracle: phone code labelled only "Phone Number" switched from +1 to +91 India, number in its own box', async () => {
+  assert.equal(await v(orc, '#country-codes-dropdownphoneNumber'), '+91 India');
+  assert.equal(await v(orc, '.phone-row__input'), '9876543210');
+});
+await check('oracle: Country already India is kept, names and address filled', async () => {
+  assert.equal(await v(orc, '#country-13'), 'India');
+  assert.equal(await orc.evaluate(() => window.__picks['country-13'] || 0), 0, 'Country picked again');
+  assert.equal(await v(orc, '#firstName-2'), 'PRIYA', 'same name in capitals should be left alone');
+  assert.equal(await v(orc, '#addressLine1-14'), 'Flat 4, 12 MG Road, Adyar'); // no Address Line 2 on the form, so the area goes in line 1
+});
+await check('oracle: nothing left under "Needs you"', async () => {
+  const p = await panelOf(orc);
+  assert.ok(p, 'panel shown');
+  assert.deepEqual(p.needs, []);
+});
+await check('oracle: a wrong value the site pre-filled (Last Name "Sp") is replaced by the profile, and the panel says so', async () => {
+  assert.equal(await v(orc, '#lastName-1'), 'Raman');
+  const was = await orc.evaluate(() => [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.was')].map((e) => e.textContent));
+  assert.ok(was.some((t) => /“Sp”/.test(t)), JSON.stringify(was));
+  assert.match((await panelOf(orc)).text, /Replaced 1 value/);
+});
+await check('oracle: a pre-filled answer the profile has nothing for (Middle Name) is kept', async () => assert.equal(await v(orc, '#middleName-3'), 'S'));
+await check('oracle: ↺ on the replaced row puts the site value back', async () => {
+  await orc.evaluate(() => {
+    const row = [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.item')].find((i) => /Last Name/.test(i.textContent));
+    [...row.querySelectorAll('button')].find((b) => b.textContent === '↺').click();
+  });
+  assert.equal(await v(orc, '#lastName-1'), 'Sp');
+});
+await check('oracle: a name you type yourself is never replaced, even on Fill again', async () => {
+  await orc.fill('#lastName-1', 'Kumar');
+  await orc.press('#lastName-1', 'Tab');
+  await fillPage(orc);
+  await orc.waitForTimeout(1500);
+  assert.equal(await v(orc, '#lastName-1'), 'Kumar');
+});
+
+// ---------- Oracle entry tiles: count, add, fix, and remove what a résumé import left ----------
+const oi = await context.newPage();
+await oi.goto(`http://localhost:${pA}/oracle-items.html`);
+const tilesOf = (fam) => oi.evaluate((f) => window.__data[f].map((v) => ({ ...v })), fam);
+await check('oracle tiles: fill runs', async () => { const st = await fillPage(oi); assert.ok(st.filled >= 3, JSON.stringify(st)); });
+await oi.waitForTimeout(2500);
+await check('oracle tiles: jobs already listed as tiles are not added again', async () => {
+  const exp = await tilesOf('exp');
+  assert.equal(exp.filter((v) => /zoho/i.test(v.employer || '')).length, 1, JSON.stringify(exp));
+  assert.equal(exp.filter((v) => /systems engineer/i.test(v.title || '')).length, 1, JSON.stringify(exp));
+});
+await check('oracle tiles: your job with "Fields to fix" (no employer) is opened, filled and saved', async () => {
+  const se = (await tilesOf('exp')).find((v) => /systems engineer/i.test(v.title || ''));
+  assert.equal(se.employer, 'Infosys');
+  assert.equal(se.sm, 'July', 'start month picked by name in a search box ("07" finds nothing there)');
+  assert.equal(se.current, true, 'still the current job');
+  assert.ok(!se.em && !se.ey, 'no end date for the current job');
+});
+await check('oracle tiles: your school with no degree is fixed, and the missing 10th is added and saved', async () => {
+  const edu = await tilesOf('edu');
+  const dav = edu.filter((v) => v.school === 'DAV School');
+  assert.equal(dav.length, 2, JSON.stringify(edu));
+  assert.deepEqual(dav.map((v) => v.degree).sort(), ['Higher Secondary (12th)', 'Secondary (10th)'], JSON.stringify(edu));
+  assert.equal(edu.length, 3, 'no extra education entries');
+});
+await check('oracle tiles: no entry form is left open', async () => assert.equal(await oi.$$eval('.profile-item-content--form', (f) => f.length), 0));
+await check('oracle tiles: your job (same title and dates) imported under a wrong company is corrected to the profile\'s', async () => {
+  const exp = await tilesOf('exp');
+  const si = exp.filter((v) => /software intern/i.test(v.title || ''));
+  assert.equal(si.length, 1, JSON.stringify(exp));
+  assert.equal(si[0].employer, 'Zoho');
+  assert.equal(si[0].em, 'May', 'its other details kept');
+});
+await check('oracle tiles: a complete entry that is not in your profile is kept', async () => assert.ok((await tilesOf('exp')).some((v) => /winter data science/i.test(v.title || ''))));
+await check('oracle tiles: the panel lists only the empty imported entries (1 job, 3 licences), nothing was deleted on its own', async () => {
+  const j = await oi.evaluate(() => [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.junk-row')].map((r) => r.textContent));
+  assert.equal(j.length, 4, JSON.stringify(j));
+  assert.equal(j.filter((t) => /Unnamed License/.test(t)).length, 3);
+  assert.equal(j.filter((t) => /Unnamed Job Title/.test(t)).length, 1);
+  assert.equal(await oi.evaluate(() => window.__deletes), 0);
+});
+await oi.setViewportSize({ width: 1100, height: 900 });
+await oi.screenshot({ path: join(root, 'test-results', 'panel-tiles.png') });
+await check('oracle tiles: ✕ removes one entry; "Remove all" removes the rest', async () => {
+  await oi.evaluate(() => [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.junk-row')].find((r) => /Unnamed Job Title/.test(r.textContent)).querySelector('button').click());
+  await oi.waitForFunction(() => window.__deletes === 1, null, { timeout: 6000 });
+  assert.equal((await tilesOf('exp')).filter((v) => !v.title).length, 0);
+  await oi.evaluate(() => [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.junk .btn')].find((b) => /Remove all/.test(b.textContent)).click());
+  await oi.waitForFunction(() => window.__data.lic.length === 0, null, { timeout: 10000 });
+  await oi.waitForTimeout(500);
+  assert.equal(await oi.evaluate(() => document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.junk-row').length), 0);
+  assert.equal((await tilesOf('edu')).length, 3, 'education untouched');
+});
+
+await check('oracle tiles: a half-done Add form for one of your jobs (cards hidden) is completed and saved as that job, nothing overwritten', async () => {
+  const hd = await context.newPage();
+  await hd.goto(`http://localhost:${pA}/oracle-items.html?halfdone`);
+  await fillPage(hd);
+  await hd.waitForTimeout(3000);
+  const exp = await hd.evaluate(() => window.__data.exp.map((v) => ({ ...v })));
+  const inf = exp.filter((v) => v.employer === 'Infosys');
+  assert.equal(inf.length, 1, JSON.stringify(exp));
+  assert.equal(inf[0].sm, 'July'); assert.equal(inf[0].sy, '2022'); assert.equal(inf[0].current, true);
+  assert.equal(exp.filter((v) => v.employer === 'Zoho').length, 1, 'Zoho kept as it was');
+  assert.ok(exp.some((v) => v.employer === 'Developed CWB'), 'other cards untouched');
+  assert.equal(await hd.$$eval('.profile-item-content--form', (f) => f.length), 0, 'form left open');
+  const j = await hd.evaluate(() => [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.junk-row')].map((r) => r.textContent));
+  assert.ok(j.some((t) => /^Systems Engineer/.test(t)), 'the old half-filled card is offered for removal: ' + JSON.stringify(j));
+  await hd.close();
+});
+
+await check('oracle tiles: an open Edit form of a job not in your profile is never overwritten with another job (cards hidden)', async () => {
+  const eo = await context.newPage();
+  await eo.goto(`http://localhost:${pA}/oracle-items.html?editother`);
+  await fillPage(eo);
+  await eo.waitForTimeout(3000);
+  const exp = await eo.evaluate(() => window.__data.exp.map((v) => ({ ...v })));
+  const w = exp.find((v) => /winter data science/i.test(v.title || ''));
+  assert.ok(w, 'the job is still there: ' + JSON.stringify(exp));
+  assert.equal(w.employer, 'Developed CWB');
+  const f = await eo.evaluate(() => { const x = document.querySelector('#b-exp .profile-item-content--form'); return x ? [...x.querySelectorAll('input')].map((i) => i.type === 'checkbox' ? i.checked : i.value) : null; });
+  if (f) assert.equal(f[0], 'Developed CWB', 'the open form was changed: ' + JSON.stringify(f));
+  assert.ok(exp.filter((v) => v.employer === 'Zoho').length <= 1 && exp.filter((v) => v.employer === 'Infosys').length <= 1, 'duplicated a job: ' + JSON.stringify(exp));
+  await eo.close();
+});
+
+await check('oracle tiles: two cards for one job: the one with your start date is kept, the other is offered as a duplicate (nothing edited)', async () => {
+  const du = await context.newPage();
+  await du.goto(`http://localhost:${pA}/oracle-items.html?dup`);
+  await fillPage(du);
+  await du.waitForTimeout(3000);
+  const inf = await du.evaluate(() => window.__data.exp.filter((v) => v.employer === 'Infosys').map((v) => v.sm + ' ' + v.sy));
+  assert.deepEqual(inf.sort(), ['July 2022', 'June 2026'], 'a card was edited: ' + JSON.stringify(inf));
+  const rows = await du.evaluate(() => [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.junk-row')].map((r) => r.textContent));
+  const d = rows.filter((t) => /duplicate/.test(t));
+  assert.equal(d.length, 1, JSON.stringify(rows));
+  assert.match(d[0], /Systems Engineer/);
+  assert.equal(await du.evaluate(() => window.__deletes), 0, 'deleted without a click');
+  await du.evaluate(() => [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.junk-row')].find((r) => /duplicate/.test(r.textContent)).querySelector('button').click());
+  await du.waitForFunction(() => window.__deletes === 1, null, { timeout: 6000 });
+  const left = await du.evaluate(() => window.__data.exp.filter((v) => v.employer === 'Infosys').map((v) => v.sm + ' ' + v.sy));
+  assert.deepEqual(left, ['July 2022'], 'removed the wrong one: ' + JSON.stringify(left));
+  await du.close();
+});
+
+await check('oracle tiles: "Developed CWB" as the company (a résumé bullet), title written differently: fixed from the profile job with the same start', async () => {
+  const bu = await context.newPage();
+  await bu.goto(`http://localhost:${pA}/oracle-items.html?bullet`);
+  await fillPage(bu);
+  await bu.waitForTimeout(3000);
+  const exp = await bu.evaluate(() => window.__data.exp.map((v) => ({ ...v })));
+  const z = exp.filter((v) => v.sm === 'December' && v.sy === '2021');
+  assert.equal(z.length, 1, JSON.stringify(exp));
+  assert.equal(z[0].employer, 'Zoho');
+  assert.equal(z[0].title, 'Software Intern');
+  const w = exp.find((v) => /winter data science/i.test(v.title || ''));
+  assert.equal(w.employer, 'Developed CWB', 'a job not in the profile is not changed');
+  assert.match((await panelOf(bu)).text, /résumé text as the company/, 'the panel points out the one it could not fix');
+  await bu.close();
+});
+
+await check('oracle tiles: an entry the site will not save (needs details the profile lacks) is cancelled and explained, not left open', async () => {
+  const ns = await context.newPage();
+  await ns.goto(`http://localhost:${pA}/oracle-items.html?nosave`);
+  await fillPage(ns);
+  await ns.waitForTimeout(3000);
+  assert.equal(await ns.$$eval('.profile-item-content--form', (f) => f.length), 0, 'a form was left open');
+  assert.equal(await ns.evaluate(() => window.__data.edu.length), 3, 'education entries changed in number');
+  const p = await panelOf(ns);
+  assert.match(p.text, /Could not add an education entry/);
+  const rows = await ns.evaluate(() => [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.junk-row')].map((r) => r.textContent));
+  assert.ok(!rows.some((t) => /Kendriya/.test(t)), 'a real school was offered for removal: ' + JSON.stringify(rows));
+  await ns.close();
+});
+
+await check('oracle tiles: a school not in the site\'s list is added as "Other" with its name typed in', async () => {
+  const nd = await context.newPage();
+  await nd.goto(`http://localhost:${pA}/oracle-items.html?nodav`);
+  await fillPage(nd);
+  await nd.waitForTimeout(3000);
+  const edu = await nd.evaluate(() => window.__data.edu.map((v) => ({ ...v })));
+  const tenth = edu.find((v) => v.degree === 'Secondary (10th)');
+  assert.ok(tenth, JSON.stringify(edu));
+  assert.equal(tenth.school, 'Other');
+  assert.equal(tenth.schoolName, 'DAV School');
+  assert.equal(await nd.$$eval('.profile-item-content--form', (f) => f.length), 0, 'a form was left open');
+  await nd.close();
+});
+
+// ---------- the same entry-list handling on a different ATS layout (not Oracle) ----------
+const pc = await context.newPage();
+await pc.goto(`http://localhost:${pA}/profile-cards.html`);
+const cardsOf = (k) => pc.evaluate((x) => window.__data[x].map((v) => ({ ...v })), k);
+await check('entry cards (other ATS): fill runs', async () => { await fillPage(pc); await pc.waitForTimeout(2500); });
+await check('entry cards (other ATS): the job already listed is not added again; the missing one is added and saved with "Done"', async () => {
+  const w = await cardsOf('work');
+  assert.equal(w.filter((v) => v.company === 'Infosys').length, 1, JSON.stringify(w));
+  const z = w.filter((v) => v.company === 'Zoho');
+  assert.equal(z.length, 1, JSON.stringify(w));
+  assert.equal(z[0].title, 'Software Intern');
+  assert.equal(z[0].from, '2021-12');
+});
+await check('entry cards (other ATS): all three education entries added (degree, 12th, 10th)', async () => {
+  const e = await cardsOf('edu');
+  assert.deepEqual(e.map((v) => v.degree), ['B.E / B.Tech', 'Higher Secondary (12th)', 'Secondary (10th)'], JSON.stringify(e));
+  assert.equal(e[0].school, 'PSG College of Technology');
+});
+await check('entry cards (other ATS): no form left open; the empty "Untitled position" is offered for removal and ✕ removes it', async () => {
+  assert.equal(await pc.$$eval('.entry-form', (f) => f.length), 0);
+  const rows = await pc.evaluate(() => [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.junk-row')].map((r) => r.textContent));
+  assert.equal(rows.length, 1, JSON.stringify(rows));
+  assert.match(rows[0], /Untitled position/);
+  await pc.evaluate(() => document.getElementById('resumeflow-ui-host').shadowRoot.querySelector('.junk-row button').click());
+  await pc.waitForFunction(() => window.__removed === 1, null, { timeout: 6000 });
+  assert.equal((await cardsOf('work')).length, 2);
+});
+
+await check('entry cards: when cards show nothing to match, adding stops after one try per section (no runaway)', async () => {
+  const po = await context.newPage();
+  await po.goto(`http://localhost:${pA}/profile-cards.html?opaque`);
+  await fillPage(po);
+  await po.waitForTimeout(3000);
+  await fillPage(po); // pressing Fill again must not start adding again either
+  await po.waitForTimeout(3000);
+  const n = await po.evaluate(() => ({ work: window.__data.work.length, edu: window.__data.edu.length }));
+  assert.ok(n.work <= 2 + 2 && n.edu <= 2, JSON.stringify(n)); // at most one add per section per Fill press
+  await po.close();
+});
+
+// ---------- guards: rules added for Oracle do not change other sites ----------
+const rg = await context.newPage();
+await rg.goto(`http://localhost:${pA}/regress.html`);
+await check('regression: fill runs on a plain form', async () => { await fillPage(rg); await rg.waitForTimeout(1500); });
+await check('regression: a whole-date field labelled "(month/year)" still gets a whole date', async () => {
+  const val = await v(rg, '#doj');
+  assert.ok(/\d/.test(val) && /[\/-]/.test(val), 'got ' + JSON.stringify(val));
+});
+await check('regression: a company dropdown without your company is not set to "Other"', async () => assert.notEqual(await v(rg, '#curco'), 'Other'));
+
+// closing the panel stops ResumeFlow on the page until you press Fill; "Show panel" brings it back
+const closeX = (page) => page.evaluate(() => [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.panel button')].find((b) => b.textContent === '✕').click());
+const tabOf = (page) => sw.evaluate(async (u) => (await chrome.tabs.query({})).find((x) => x.url === u).id, page.url());
+const ix = await context.newPage();
+await ix.goto(`http://localhost:${pA}/icims.html?close`);
+await check('close (X) during a fill: the late-field pass does not reopen the panel', async () => {
+  const run = fillPage(ix);
+  await ix.waitForFunction(() => { const h = document.getElementById('resumeflow-ui-host'); return h && h.shadowRoot && h.shadowRoot.querySelector('.panel'); }, null, { timeout: 15000 });
+  await closeX(ix);
+  await run;
+  await ix.waitForTimeout(3000);
+  assert.equal(await panelOf(ix), null, 'panel came back');
+});
+const wx2 = await context.newPage();
+await wx2.goto(`http://localhost:${pA}/wd-edits.html?close`);
+await check('close (X): new fields on the page are not filled and the panel stays closed', async () => {
+  await fillPage(wx2);
+  await wx2.waitForTimeout(2500);
+  await closeX(wx2);
+  await wx2.click('#more');
+  await wx2.waitForSelector('#ctc');
+  await wx2.waitForTimeout(4000);
+  assert.equal(await v(wx2, '#ctc'), '', 'filled after closing');
+  assert.equal(await panelOf(wx2), null, 'panel came back');
+});
+await check('popup "Show panel" reopens the review list without filling', async () => {
+  const r = await sw.evaluate((t) => globalThis.__resumeflowTest.panelTab(t), await tabOf(wx2));
+  assert.ok(r.items > 0, JSON.stringify(r));
+  assert.ok(await panelOf(wx2), 'panel shown');
+  await wx2.waitForTimeout(1500);
+  assert.equal(await v(wx2, '#ctc'), '');
+});
+await check('pressing Fill after closing turns it back on', async () => {
+  await fillPage(wx2);
+  assert.equal(await v(wx2, '#ctc'), '9');
+  assert.ok(await panelOf(wx2), 'panel shown');
+});
+
 // ---------- Workday "My Experience": sections start empty, skills are type-and-pick ----------
 const wx = await context.newPage();
 await wx.goto(`http://localhost:${pA}/wd-experience.html`);
@@ -559,6 +914,28 @@ for (const theme of ['light', 'dark']) {
   await classic.waitForTimeout(500);
   await classic.screenshot({ path: join(shots, `panel-${theme}.png`) });
 }
+
+// last, because it reloads the extension: the copy left running in an open tab must go quiet
+await check('after the extension is reloaded, the copy left in an open tab raises no "Extension context invalidated"', async () => {
+  const t = await context.newPage();
+  const errs = [];
+  t.on('console', (m) => { if (/invalidated/i.test(m.text())) errs.push(m.type() + ': ' + m.text()); });
+  t.on('pageerror', (e) => { if (/invalidated/i.test(e.message)) errs.push('pageerror: ' + e.message); });
+  await t.goto(`http://localhost:${pA}/wd-edits.html?reload`);
+  await fillPage(t);
+  await t.waitForTimeout(2000);
+  await sw.evaluate(() => chrome.runtime.reload()).catch(() => {});
+  await t.waitForTimeout(2000);
+  await t.click('#more'); // the page changes: the old copy's watcher fires
+  await t.waitForTimeout(3000);
+  for (const label of ['Fill again', 'Save answers']) { // buttons on the panel the old copy left behind
+    await t.evaluate((l) => { const h = document.getElementById('resumeflow-ui-host'); const b = h && h.shadowRoot && [...h.shadowRoot.querySelectorAll('button')].find((x) => x.textContent === l); if (b) b.click(); }, label);
+    await t.waitForTimeout(1500);
+  }
+  await t.fill('#gn', 'x'); // and the user typing
+  await t.waitForTimeout(2500);
+  assert.deepEqual(errs, []);
+});
 
 await context.close();
 rmSync(userDir, { recursive: true, force: true });

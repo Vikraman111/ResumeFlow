@@ -1,0 +1,170 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Experience - Application Developer - Initrode Careers</title>
+<style>
+body{font-family:sans-serif;max-width:760px;margin:20px auto}.apply-flow-block{margin:18px 0;padding-bottom:10px;border-bottom:1px solid #ddd}
+.apply-flow-profile-item-tile{border:1px solid #bbb;border-radius:14px;padding:8px 12px;margin:6px 0;display:flex;justify-content:space-between}
+.apply-flow-profile-item-tile.bad{border-color:#c00}.fix{color:#c00}.input-row{margin:8px 0}.input-row__label{display:block;font-weight:600}
+.cx-select-container{position:relative}.cx-select__list{position:absolute;background:#fff;border:1px solid #888;z-index:5}.cx-select__list-item{padding:3px 8px;cursor:pointer}
+.err{color:#c00}
+</style></head>
+<body>
+<!-- Oracle Recruiting Cloud "Experience" step, as seen on the real site:
+     - saved entries are tiles (article.apply-flow-profile-item-tile) with Edit and Delete icon buttons;
+     - Add / Edit open a form (.profile-item-content--form) with Cancel / Save under it (.profile-item-footer);
+       in Add mode the save button reads "Add Experience" (like the section's Add button), and the card list
+       is hidden while a form is open;
+     - Save refuses while a required field is empty; Delete removes a tile at once, with no confirmation;
+     - a résumé import left tiles behind: "Unnamed License", "Unnamed Job Title", "Fields to fix", a job
+       with no employer, a school with no degree, and a complete internship that is not in the profile. -->
+<div id="blocks"></div>
+<script>
+const DEGREES = ['Higher Secondary (12th)', 'Secondary (10th)', 'BE - Bachelor of Engineering', 'BT - Bachelor of Technology', 'Master of Science'];
+// like the real site: School is picked from a list; anything else is "Other" plus a School Name box
+const SCHOOLS = ['PSG College of Technology', 'SRM Institute of Science and Technology', 'DAV School', 'Kendriya Vidyalaya', 'Other']
+  .filter((x) => !(location.search.includes('nodav') && x === 'DAV School')); // ?nodav: the profile's school is not in the site's list
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const YEARS = []; for (let y = 2026; y >= 1990; y--) YEARS.push(String(y));
+const SPEC = {
+  edu: { title: 'Education', add: 'Add Education', fields: [
+    { k: 'degree', label: 'Degree', pick: DEGREES, req: true }, { k: 'major', label: 'Major' },
+    { k: 'school', label: 'School', pick: SCHOOLS, req: true }, { k: 'schoolName', label: 'School Name', other: true }, { k: 'gpa', label: 'GPA' }, { k: 'latest', label: 'Most recent or current education', yesno: true, req: true }],
+    summary: (v) => [v.major || 'Unnamed Major', v.school === 'Other' ? v.schoolName : v.school, v.degree].filter(Boolean) },
+  exp: { title: 'Experience', add: 'Add Experience', fields: [
+    { k: 'employer', label: 'Employer Name', req: true }, { k: 'title', label: 'Job Title', req: true },
+    { k: 'sm', label: 'Month', group: 'Start Date', pick: MONTHS, req: true }, { k: 'sy', label: 'Year', group: 'Start Date', pick: YEARS },
+    { k: 'em', label: 'Month', group: 'End Date', pick: MONTHS }, { k: 'ey', label: 'Year', group: 'End Date', pick: YEARS },
+    { k: 'current', label: 'Current Job', check: true }],
+    summary: (v) => [v.title || 'Unnamed Job Title', v.employer, v.sm ? String(MONTHS.indexOf(v.sm) + 1).padStart(2, '0') + '/' + v.sy + ' - ' + (v.current ? 'Present' : v.em ? String(MONTHS.indexOf(v.em) + 1).padStart(2, '0') + '/' + v.ey : '') : ''].filter(Boolean) },
+  lic: { title: 'Licenses and Certificates', add: 'Add License', fields: [{ k: 'name', label: 'License or Certificate', req: true }],
+    summary: (v) => [v.name || 'Unnamed License'] }
+};
+const DATA = {
+  edu: [{ degree: 'BE - Bachelor of Engineering', major: 'Computer Science', school: 'PSG College of Technology' }, { school: 'DAV School' }],
+  exp: [{ employer: 'Developed CRM', title: 'Software Intern', sm: 'December', sy: '2021', em: 'May', ey: '2022' }, // Zoho, misread
+        { title: 'Systems Engineer', sy: '2022', em: 'March', ey: '2023' }, // your current job: no employer, no start month, and an end date the import made up
+        {},
+        { employer: 'Developed CWB', title: 'Winter Data Science Intern', sm: 'January', sy: '2020', em: 'March', ey: '2020' }],
+  lic: [{}, {}, {}]
+};
+window.__saves = { edu: 0, exp: 0, lic: 0 }; window.__deletes = 0;
+let seq = 0;
+const missing = (fam, v) => SPEC[fam].fields.filter((f) => f.req && !v[f.k]).length + (fam === 'exp' && v.title && !v.current && !v.em ? 1 : 0) + (fam === 'edu' && v.school === 'Other' && !v.schoolName ? 1 : 0);
+
+function picker(input, items) {
+  const id = input.id; input.setAttribute('role', 'combobox'); input.setAttribute('aria-controls', id + '-listbox'); input.className = 'cx-select-input';
+  const close = () => { const lb = document.getElementById(id + '-listbox'); if (lb) lb.remove(); };
+  const open = (q) => {
+    close();
+    const hits = items.filter((t) => t.toLowerCase().includes((q || '').toLowerCase()));
+    if (!hits.length) return;
+    const lb = document.createElement('div'); lb.id = id + '-listbox'; lb.className = 'cx-select__list'; lb.setAttribute('role', 'grid');
+    hits.slice(0, 40).forEach((t) => { const row = document.createElement('div'); row.setAttribute('role', 'row'); const c = document.createElement('div'); c.setAttribute('role', 'gridcell'); c.className = 'cx-select__list-item'; c.textContent = t; c.addEventListener('click', () => { input.value = t; close(); input.dispatchEvent(new Event('change', { bubbles: true })); }); row.append(c); lb.append(row); });
+    input.parentElement.append(lb);
+  };
+  let tm; input.addEventListener('input', () => { clearTimeout(tm); const q = input.value; tm = setTimeout(() => open(q), 200); });
+  input.addEventListener('click', () => open(''));
+  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowDown') open(''); });
+}
+
+function render(fam) {
+  const spec = SPEC[fam], blk = document.getElementById('b-' + fam), list = blk.querySelector('.apply-flow-block__form-list');
+  list.textContent = '';
+  DATA[fam].forEach((v, i) => {
+    const t = document.createElement('article'); t.className = 'apply-flow-profile-item-tile' + (missing(fam, v) ? ' bad' : '');
+    const sm = spec.summary(v), lines = (fam === 'exp' ? [sm[0], sm.slice(1).join(' ')] : sm).filter(Boolean).map((x) => `<div>${x}</div>`).join('') + (missing(fam, v) ? `<div class="fix">Fields to fix: ${missing(fam, v)}</div>` : '');
+    t.innerHTML = `<div role="group" class="apply-flow-profile-item-tile__summary">${lines}<button aria-label="Edit">✎</button><button aria-label="Delete">×</button></div>`;
+    t.querySelector('[aria-label=Edit]').addEventListener('click', () => openForm(fam, i));
+    t.querySelector('[aria-label=Delete]').addEventListener('click', () => { DATA[fam].splice(i, 1); window.__deletes++; render(fam); });
+    list.append(t);
+  });
+}
+function openForm(fam, idx) {
+  const blk = document.getElementById('b-' + fam);
+  if (document.querySelector('.profile-item-content--form')) return; // one form at a time, on the whole page
+  const spec = SPEC[fam], v = idx === null ? {} : Object.assign({}, DATA[fam][idx]);
+  // like the real site: the form and its Cancel / Save open INSIDE the same box as the cards
+  const box = blk.querySelector('.standard-apply-flow-profile-item');
+  const content = document.createElement('div'); content.className = 'profile-item-content';
+  const form = document.createElement('div'); form.className = 'profile-item-content--form';
+  spec.fields.forEach((f) => {
+    // date boxes are named like the real site's: month-startDate-12 / year-endDate-13
+    const id = (f.group ? f.label.toLowerCase() + '-' + (f.group === 'Start Date' ? 'startDate' : 'endDate') : f.k) + '-' + (++seq), row = document.createElement('div'); row.className = 'input-row';
+    if (f.yesno) {
+      // as on the real site: a list of two buttons with role=radio, labelled through aria-labelledby
+      row.innerHTML = `<span id="l-${id}" class="input-row__label">${f.label} *</span><ul role="radiogroup" aria-labelledby="l-${id}" data-k="${f.k}"><li><button type="button" role="radio" aria-checked="false">Yes</button></li><li><button type="button" role="radio" aria-checked="false">No</button></li></ul>`;
+      const grp = row.querySelector('ul');
+      grp.querySelectorAll('button').forEach((b) => { if (v[f.k] === b.textContent) b.setAttribute('aria-checked', 'true'); b.addEventListener('click', () => { grp.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x === b))); }); });
+      form.append(row); return;
+    }
+    if (f.check) { row.innerHTML = `<input type="checkbox" id="${id}"><label for="${id}">${f.label}</label>`; row.querySelector('input').checked = !!v[f.k]; }
+    else if (f.group) {
+      // like the real site, the month / year pickers sit very deep (over 10 boxes below the section heading)
+      const deep = (inner) => '<div>'.repeat(14) + inner + '</div>'.repeat(14);
+      // labelled only by the group ("Start Date *"); the "Month" / "Year" caption is not linked to the box
+      row.innerHTML = `<span id="g-${id}" class="input-row__label">${f.group} *</span>` + deep(`<div class="cx-select-container"><span class="cap">${f.label}</span><input type="text" id="${id}" aria-labelledby="g-${id}"></div>`);
+    } else row.innerHTML = `<label class="input-row__label" for="${id}">${f.label}${f.req ? ' *' : ''}</label><div class="cx-select-container"><input type="text" id="${id}"></div>`;
+    const inp = row.querySelector('input'); inp.dataset.k = f.k;
+    if (f.other) row.style.display = v.school === 'Other' ? '' : 'none';
+    if (!f.check) {
+      if (f.group && v[f.k]) setTimeout(() => { inp.value = v[f.k]; }, 300); else inp.value = v[f.k] || '';
+      if (f.pick) picker(inp, f.pick);
+      if (f.k === 'school') inp.addEventListener('change', () => { const o = form.querySelector('[data-k=schoolName]'); if (o) o.closest('.input-row').style.display = inp.value === 'Other' ? '' : 'none'; });
+    }
+    form.append(row);
+  });
+  content.append(form);
+  const foot = document.createElement('div'); foot.className = 'profile-item-footer';
+  // like the real site: Add mode saves with "Add Experience", Edit mode with "Save"; the cards hide meanwhile
+  foot.innerHTML = '<div class="error-msg" role="alert"></div><div class="app-dialog__buttons-bar"><button class="button app-dialog__footer-button cancel-btn">Cancel</button><button class="button app-dialog__footer-button save-btn">' + (idx === null ? spec.add : 'Save') + '</button></div>';
+  box.querySelector('.add-btn').before(content, foot);
+  // like the real site: while a form is open, the cards AND the section's own Add button are hidden
+  const list = blk.querySelector('.apply-flow-block__form-list'); list.style.display = 'none';
+  const addBtn = blk.querySelector('.add-btn'); addBtn.style.display = 'none';
+  const closeForm = () => { content.remove(); foot.remove(); list.style.display = ''; addBtn.style.display = ''; };
+  foot.querySelector('.cancel-btn').addEventListener('click', closeForm);
+  foot.querySelector('.save-btn').addEventListener('click', () => {
+    const nv = {};
+    form.querySelectorAll('input').forEach((i) => { nv[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
+    form.querySelectorAll('[role="radiogroup"]').forEach((g) => { const on = g.querySelector('[aria-checked="true"]'); if (on) nv[g.dataset.k] = on.textContent; });
+    if (missing(fam, nv)) { foot.querySelector('.error-msg').textContent = 'Fill in the required fields.'; return; }
+    // like the real site: an end date must come after the start date
+    if (fam === 'exp' && !nv.current && nv.em && nv.ey && (+nv.ey * 12 + MONTHS.indexOf(nv.em)) <= (+nv.sy * 12 + MONTHS.indexOf(nv.sm))) { foot.querySelector('.error-msg').textContent = 'Enter a date after Start Date.'; return; }
+    setTimeout(() => { if (idx === null) DATA[fam].push(nv); else DATA[fam][idx] = nv; window.__saves[fam]++; closeForm(); render(fam); }, 300);
+  });
+}
+
+['edu', 'exp', 'lic'].forEach((fam) => {
+  const b = document.createElement('div'); b.className = 'apply-flow-block apply-flow-block--tile-profile-items'; b.id = 'b-' + fam;
+  b.innerHTML = `<h2 class="apply-flow-block__title">${SPEC[fam].title}</h2><div class="standard-apply-flow-profile-item"><div class="apply-flow-block__form-list"></div><button class="add-btn">${SPEC[fam].add}</button></div>`;
+  b.querySelector('.add-btn').addEventListener('click', () => openForm(fam, null));
+  document.getElementById('blocks').append(b);
+  render(fam);
+});
+window.__data = DATA;
+// ?halfdone: an Add Experience form was left open with the employer and title typed (dates missing),
+// while a half-filled card for the same job exists, as on the real page
+// ?nosave: the site requires a Major the profile's 12th / 10th do not have, and lists a half-filled school
+// that is not in the profile (a real entry, not junk)
+if (location.search.includes('nosave')) {
+  SPEC.edu.fields.find((f) => f.k === 'major').req = true;
+  DATA.edu.push({ school: 'Kendriya Vidyalaya', major: 'Science' });
+  render('edu');
+}
+// ?bullet: a résumé bullet imported as the company, and the title written differently from the profile
+if (location.search.includes('bullet')) { DATA.exp[0] = { employer: 'Developed CWB', title: 'SWE Intern', sm: 'December', sy: '2021', em: 'May', ey: '2022' }; render('exp'); }
+// ?dup: two complete cards for the current job, one with the profile's start date, one with a wrong one
+if (location.search.includes('dup')) {
+  DATA.exp[1] = { employer: 'Infosys', title: 'Systems Engineer', sm: 'June', sy: '2026', current: true };
+  DATA.exp.push({ employer: 'Infosys', title: 'Systems Engineer', sm: 'July', sy: '2022', current: true });
+  render('exp');
+}
+// ?editother: the user opened Edit on a job that is not in the profile (cards are hidden meanwhile)
+if (location.search.includes('editother')) openForm('exp', 3);
+if (location.search.includes('halfdone')) {
+  openForm('exp', null);
+  const f = document.querySelector('#b-exp .profile-item-content--form');
+  f.querySelector('[data-k=employer]').value = 'Infosys';
+  f.querySelector('[data-k=title]').value = 'Systems Engineer';
+}
+</script>
+</body></html>

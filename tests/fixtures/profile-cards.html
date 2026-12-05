@@ -1,0 +1,63 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Your profile - Apply - Vandelay Careers</title>
+<style>
+body{font-family:sans-serif;max-width:720px;margin:20px auto}section{margin:20px 0}ul{list-style:none;padding:0}
+li.card{border:1px solid #ccc;border-radius:8px;padding:8px;margin:6px 0;display:flex;gap:8px;align-items:center}li.card .grow{flex:1}
+.warn{color:#b60}.entry-form{border:1px dashed #888;padding:10px}.entry-form label{display:block;margin:6px 0}
+</style></head>
+<body>
+<!-- A different ATS layout on purpose (Lever / SmartRecruiters style), to prove the entry-list handling is not
+     tied to one site: h3 headings, cards as <li> with text "Edit" / "Remove" buttons, "+ Add position" /
+     "+ Add education" under the lists, and an inline form with "Done" / "Cancel". Nothing here uses Oracle's markup. -->
+<h1>Complete your profile</h1>
+<section id="work"><h3>Work history</h3><ul></ul><button type="button" class="add">+ Add position</button></section>
+<section id="edu"><h3>Education</h3><ul></ul><button type="button" class="add">+ Add education</button></section>
+<script>
+const SPEC = {
+  work: { fields: [['title', 'Title', 'text', true], ['company', 'Company', 'text', true], ['from', 'From', 'month', true], ['to', 'To', 'month'], ['current', 'I currently work here', 'checkbox']],
+    show: (v) => `<b>${v.title || 'Untitled position'}</b><div>${v.company || ''}${v.from ? ' · ' + v.from + ' – ' + (v.current ? 'Present' : v.to || '') : ''}</div>` },
+  edu: { fields: [['school', 'School', 'text', true], ['degree', 'Degree', 'select', true], ['field', 'Field of study', 'text'], ['end', 'End Year', 'text']],
+    show: (v) => `<b>${v.school || 'Untitled school'}</b><div>${[v.degree, v.field, v.end].filter(Boolean).join(', ')}</div>` }
+};
+const DEGREES = ['B.E / B.Tech', 'Higher Secondary (12th)', 'Secondary (10th)', "Master's"];
+const DATA = { work: [{ title: 'Systems Engineer', company: 'Infosys', from: '2022-07', current: true }, { title: '' }], edu: [] };
+window.__data = DATA; window.__removed = 0;
+const need = (k, v) => SPEC[k].fields.some((f) => f[3] && !v[f[0]]);
+const OPAQUE = location.search.includes('opaque'); // ?opaque: cards show no names, so nothing can be matched
+function render(k) {
+  const ul = document.querySelector('#' + k + ' ul'); ul.textContent = '';
+  DATA[k].forEach((v, i) => {
+    const li = document.createElement('li'); li.className = 'card';
+    li.innerHTML = `<div class="grow">${OPAQUE ? 'Entry ' + (i + 1) : SPEC[k].show(v)}${need(k, v) ? '<div class="warn">Incomplete</div>' : ''}</div><button type="button">Edit</button><button type="button">Remove</button>`;
+    li.querySelectorAll('button')[0].onclick = () => form(k, i);
+    li.querySelectorAll('button')[1].onclick = () => { DATA[k].splice(i, 1); window.__removed++; render(k); };
+    ul.append(li);
+  });
+}
+function form(k, idx) {
+  const sec = document.getElementById(k);
+  if (sec.querySelector('.entry-form')) return;
+  const v = idx === null ? {} : DATA[k][idx];
+  const f = document.createElement('div'); f.className = 'entry-form';
+  SPEC[k].fields.forEach(([key, label, type, req]) => {
+    const id = k + '-' + key;
+    let input = type === 'select' ? `<select id="${id}"><option value="">Choose…</option>${DEGREES.map((d) => `<option>${d}</option>`).join('')}</select>`
+      : `<input id="${id}" type="${type}">`;
+    f.insertAdjacentHTML('beforeend', type === 'checkbox' ? `<label>${input} ${label}</label>` : `<label for="${id}">${label}${req ? ' *' : ''}</label>${input}`);
+    const el = f.querySelector('#' + id);
+    if (type === 'checkbox') el.checked = !!v[key]; else el.value = v[key] || '';
+    el.dataset.k = key;
+  });
+  f.insertAdjacentHTML('beforeend', '<div><button type="button" class="done">Done</button> <button type="button" class="cancel">Cancel</button></div>');
+  f.querySelector('.cancel').onclick = () => f.remove();
+  f.querySelector('.done').onclick = () => {
+    const nv = {}; f.querySelectorAll('[data-k]').forEach((e) => { nv[e.dataset.k] = e.type === 'checkbox' ? e.checked : e.value.trim(); });
+    if (need(k, nv)) return;
+    if (idx === null) DATA[k].push(nv); else DATA[k][idx] = nv;
+    f.remove(); render(k);
+  };
+  sec.querySelector('ul').after(f);
+}
+['work', 'edu'].forEach((k) => { document.querySelector('#' + k + ' .add').onclick = () => form(k, null); render(k); });
+</script>
+</body></html>

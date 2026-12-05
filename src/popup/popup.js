@@ -74,7 +74,7 @@
       if (res.busy) { showResult('Already filling this page. Check the panel on the page.'); return; }
       if (!res.fields) { showResult('No form fields on this page yet. Open the application form (you may need to press Apply on the site first).'); return; }
       var chips = node('div', 'chips');
-      [['Filled', res.filled, 'leaf'], ['From saved answers', res.saved], ['By AI', res.ai], ['Need you', res.needs, 'marigold'], ['Kept as they were', res.skippedExisting]]
+      [['Filled', res.filled, 'leaf'], ['From saved answers', res.saved], ['By AI', res.ai], ['Need you', res.needs, 'marigold'], ['Replaced site values', res.replaced], ['Kept as they were', res.skippedExisting]]
         .filter(function (x) { return x[1] || x[0] === 'Filled'; })
         .forEach(function (x) { var c = node('span', 'chip' + (x[2] ? ' ' + x[2] : '')); c.appendChild(node('b', '', String(x[1]))); c.appendChild(document.createTextNode(' ' + x[0])); chips.appendChild(c); });
       var parts = [res.needs ? 'Answer the highlighted questions, then review and submit on the site.' : 'All detected fields are filled. Review the page, then submit on the site.'];
@@ -102,6 +102,13 @@
       var tab = await activeTab();
       if (tab) await api.runtime.sendMessage({ type: 'RF_CLEAR_TAB', tabId: tab.id });
       $('result').hidden = true;
+    });
+    $('panel').addEventListener('click', async function (e) {
+      e.preventDefault();
+      var tab = await activeTab();
+      var res = tab && await api.runtime.sendMessage({ type: 'RF_PANEL_TAB', tabId: tab.id });
+      if (res && res.items) window.close();
+      else showResult('Nothing filled on this page yet. Press Autofill first.');
     });
     $('grant').addEventListener('click', function () {
       api.permissions.request({ origins: ['<all_urls>'] }).then(function (ok) { if (ok) $('perm').hidden = true; });
