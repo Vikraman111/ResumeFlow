@@ -59,7 +59,15 @@ const CASES = [
   [d('Tell us about yourself', { kind: 'textarea' }), 'career.summary'],
   [d('Are you okay with rotational shifts?', { kind: 'radio', options: opts('Yes', 'No') }), 'other.shiftsOk'],
   [d('', { autocomplete: 'postal-code' }), 'address.current.pin'],
-  [d('Preferred Location', { kind: 'select' }), 'career.preferredLocations']
+  [d('Preferred Location', { kind: 'select' }), 'career.preferredLocations'],
+  // Oracle Recruiting Cloud
+  [d('Title', { kind: 'combobox', section: 'Contact Information' }), 'personal.prefix'],
+  [d('Title', { kind: 'combobox', section: 'Work Experience' }), 'exp.title'],
+  [d('Country code Phone Number', { kind: 'combobox', id: 'country-codes-dropdownphoneNumber', name: 'phoneNumber' }), 'countryCode'],
+  [d('Phone Number', { inputType: 'tel', id: 'phone', name: 'phoneNumber' }), 'contact.phone'],
+  [d('City or Town', { kind: 'combobox', name: 'city' }), 'address.current.city'],
+  [d('Pin Code', { kind: 'combobox', name: 'postalCode' }), 'address.current.pin'],
+  [d('State', { kind: 'combobox', name: 'region2' }), 'address.current.state']
 ];
 
 for (const [desc, want] of CASES) {

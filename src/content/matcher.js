@@ -150,8 +150,8 @@
     R('other.laptop', { label: [/\blaptop\b|own (a )?(computer|pc|system)|internet connection|broadband/] })
   ];
 
-  var WORK_SEC = /work experience|employment|\bexperience\b|work history|professional experience|career history|previous (job|company|employer)|job history|internships?/;
-  var EDU_SEC = /education|academic|qualification|schooling/;
+  var WORK_SEC = /work experience|employment|\bexperience\b|work history|professional experience|career history|previous (job|company|employer)|job history|internships?|where have you worked|places you('ve| have) worked/;
+  var EDU_SEC = /education|academic|qualification|schooling|where (have|did) you stud|schools? attended|colleges? attended/;
   function isWorkContext(d) {
     var t = lower([d.section, d.legend].join(' '));
     return WORK_SEC.test(t) && !EDU_SEC.test(t);
@@ -184,6 +184,11 @@
       if (/^(overall )?(result|gpa|grade|score)/.test(L)) return { key: 'edu.auto.score', score: 80 };
       if (/field of study|^major$|^discipline$/.test(L)) return { key: 'edu.auto.branch', score: 80 };
     }
+    // "Most recent or current education" Yes / No in one education entry's form
+    if (isEduContext(d) && /most recent|current education|latest education|highest (education|qualification)\??$/.test(L) && (d.kind === 'radio' || d.kind === 'select' || d.kind === 'combobox' || d.kind === 'checkbox')) return { key: 'edu.auto.isLatest', score: 80 };
+    // a plain "Degree" in one education entry's form (Oracle): that entry's degree, not always the UG one
+    // ("degree" alone reads as a UG marker, so this skips the label check above)
+    if (isEduContext(d) && !levelIn(d.section) && !levelIn(d.legend) && /^(degree|degree type|degree level|qualification)$/.test(L) && d.kind !== 'checkbox') return { key: 'edu.auto.degree', score: 80 };
     return null;
   }
 
@@ -206,9 +211,14 @@
     // A dropdown of dialling codes next to the phone box ("India (+91)", "+1 United States"),
     // often with no label of its own.
     if (d.kind === 'select' && isDialList(d.options)) return { key: 'countryCode', score: 70 };
+    // ...or a picker whose id says so, labelled only by the shared "Phone Number" (Oracle:
+    // id="country-codes-dropdownphoneNumber", read aloud as "Country code Phone Number")
+    if (d.kind !== 'textarea' && d.inputType !== 'tel' && /country[\s_-]?codes?|dial(l?ing)?[\s_-]?code|calling[\s_-]?code|\bisd[\s_-]?code/i.test((d.id || '') + ' ' + (d.name || '') + ' ' + (d.attrs || ''))) return { key: 'countryCode', score: 72 };
     if (/^(name )?prefix$|salutation|honorific|^title$|^name title$/.test(L) && d.kind !== 'textarea') {
       var hasMr = (d.options || []).some(function (o) { return /^(mr|ms|mrs|miss|dr)\.?$/i.test(String(o.text || '').trim()); });
-      if (!/title/.test(L) || hasMr) return { key: 'personal.prefix', score: 75 };
+      // A "Title" dropdown in the personal details (Oracle's search box shows no options until opened)
+      var namePicker = d.kind === 'combobox' && /^title$/.test(L) && !/experience|employment|employer|job|work|position|career/i.test(d.section || '');
+      if (!/title/.test(L) || hasMr || namePicker) return { key: 'personal.prefix', score: 75 };
     }
     var all = L + ' | ' + A + ' | ' + P;
     var ac = acTokens(d.autocomplete);
@@ -380,8 +390,8 @@
     pg: ["Master's Degree", 'Masters', 'Master', 'Post Graduate', 'Postgraduate', 'PG'],
     ug: ["Bachelor's Degree", 'Bachelors', 'Bachelor', 'Graduate', 'Under Graduate', 'UG'],
     diploma: ['Diploma'],
-    hsc: ['12th', 'Class XII', 'Higher Secondary', 'HSC', 'Intermediate', 'Senior Secondary', 'High School'],
-    ssc: ['10th', 'Class X', 'SSC', 'Secondary', 'Matriculation', 'High School']
+    hsc: ['Higher Secondary', 'High School', '12th', 'HS', 'Class XII', 'HSC', 'Intermediate', 'Senior Secondary', 'High School Diploma'],
+    ssc: ['Secondary', 'High School', '10th', 'Class X', 'SSC', 'Matriculation', 'HS']
   };
   // Education levels the user filled, highest first — entry #1 on a form gets the highest.
   function filledLevels(p) {
@@ -486,7 +496,8 @@
     if (key === 'personal.nationality') { var nv = get('personal.nationality') || 'Indian'; return out(/indian?/i.test(nv) ? ['Indian', 'India', 'IN'] : [nv]); }
     if (key === 'personal.pwd') return out(boolish ? yesNo(get('personal.pwd')) : get('personal.pwd') === 'Yes' ? 'Yes' : 'No');
 
-    if (key === 'countryCode') return out(['+91', '91', 'India (+91)', '+91 India', 'India', 'IN', 'IND']);
+    // a search box finds "India (+91)" by name; a plain list by its code
+    if (key === 'countryCode') return out(d.prompt || d.kind === 'combobox' ? ['India', '+91', 'India (+91)', '+91 India'] : ['+91', '91', 'India (+91)', '+91 India', 'India', 'IN', 'IND']);
     if (key === 'contact.phone' || key === 'contact.altPhone') {
       var ph = String(get(key) || '').replace(/\D/g, '').slice(-10);
       if (!ph) return null;
@@ -526,6 +537,7 @@
       }
       var e = get('edu.' + lv) || {};
       var attr = m[2];
+      if (attr === 'isLatest') { var top = filledLevels(p)[0] === lv; return out(d.kind === 'checkbox' ? String(top) : top ? ['Yes', 'True'] : ['No', 'False']); }
       if (attr === 'score') {
         var wantsCgpa = /cgpa|\bgpa\b|\bcpi\b|sgpa|out of 10|grade point/.test(L);
         var wantsPct = /percent|%/.test(L);

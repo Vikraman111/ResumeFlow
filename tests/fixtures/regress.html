@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Apply - Regression checks - Hooli Careers</title>
+<style>body{font-family:sans-serif;max-width:700px;margin:20px auto}.fld{margin:10px 0}label{display:block;font-weight:600}input,select{padding:6px;width:300px}</style></head>
+<body>
+<!-- Guards for rules added for Oracle, so they do not change other sites:
+     - a whole-date field whose LABEL mentions "month/year" still takes a whole date;
+     - a company dropdown without the user's company is not set to "Other" (that is only for schools). -->
+<h1>Application</h1>
+<h2>Availability</h2>
+<div class="fld"><label for="doj">Expected joining date (month/year)</label><input type="text" id="doj" name="doj"></div>
+<h2>Current Employment</h2>
+<div class="fld"><label for="curco">Current Company</label>
+  <select id="curco" name="curco"><option value="">Select</option><option>Wipro</option><option>TCS</option><option>Accenture</option><option>Other</option></select></div>
+</body></html>

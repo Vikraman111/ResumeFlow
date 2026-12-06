@@ -28,6 +28,17 @@
     '.summary{padding:0 14px 10px;color:var(--fg2)}',
     '.summary b{color:var(--leaf);font-weight:700}.summary .need{color:var(--marigold);font-weight:700}',
     '.note{color:var(--muted);font-size:12px;margin-top:3px}',
+    '.junk{margin:0 12px 8px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}',
+    '.junk-h{font-weight:650;font-size:13px}',
+    '.junk-row{display:flex;align-items:center;gap:6px;padding:3px 0;border-top:1px solid var(--line);margin-top:5px}',
+    '.junk-t{flex:1;min-width:0;display:flex;gap:6px;align-items:baseline}',
+    '.junk-l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}',
+    '.junk-s{color:var(--muted);font-size:11.5px;flex:none}',
+    '.junk .btn{margin-top:7px}',
+    '.act{margin:0 12px 8px;font-size:12px;color:var(--fg2)}',
+    '.act summary{cursor:pointer;color:var(--muted);padding:2px 0}',
+    '.act-log{max-height:160px;overflow:auto;white-space:pre-wrap;word-break:break-word;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:6px 0;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--fg2)}',
+    '.was{color:var(--muted);font-size:11.5px;text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--muted) 60%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.watch{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;margin-top:4px}',
     '.watch i{width:6px;height:6px;border-radius:50%;background:var(--leaf);display:inline-block}',
     '.tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line)}',
@@ -189,6 +200,47 @@
       if (s.auto) { var w = el('div', 'watch'); w.appendChild(el('i')); w.appendChild(document.createTextNode('New steps of this form fill automatically')); sum.appendChild(w); }
       p.appendChild(sum);
 
+      // entries the site imported that are empty or half-filled and not in the profile (Oracle tiles)
+      if (state.junk && state.junk.length) {
+        var jb = el('div', 'junk');
+        jb.appendChild(el('div', 'junk-h', 'Extra entries the site imported (' + state.junk.length + ')'));
+        jb.appendChild(el('div', 'note', 'Empty or half-filled, and not in your profile. Removing them can’t be undone.'));
+        state.junk.forEach(function (j) {
+          var r = el('div', 'junk-row');
+          var t = el('div', 'junk-t');
+          t.appendChild(el('span', 'junk-l', j.label));
+          t.appendChild(el('span', 'junk-s', j.section));
+          r.appendChild(t);
+          var x = el('button', 'icon', '✕');
+          x.title = 'Remove this entry from the application'; x.setAttribute('aria-label', x.title + ': ' + j.label);
+          x.onclick = function () { x.disabled = true; h.removeJunk({ fam: j.fam, label: j.label }); };
+          r.appendChild(x);
+          jb.appendChild(r);
+        });
+        if (state.junk.length > 1) {
+          var all = el('button', 'btn', 'Remove all ' + state.junk.length);
+          all.onclick = function () { all.disabled = true; all.textContent = 'Removing…'; h.removeJunk('all'); };
+          jb.appendChild(all);
+        }
+        p.appendChild(jb);
+      }
+
+      // what ResumeFlow did on this page, step by step (Copy to share it)
+      if (state.activity && state.activity.length) {
+        var act = el('details', 'act');
+        act.appendChild(el('summary', '', 'What ResumeFlow did (' + state.activity.length + ' steps)'));
+        var pre = el('pre', 'act-log', state.activity.join('\n'));
+        act.appendChild(pre);
+        var cp = el('button', 'btn', 'Copy');
+        cp.onclick = function () {
+          var txt = state.activity.join('\n');
+          var done = function () { cp.textContent = 'Copied'; setTimeout(function () { cp.textContent = 'Copy'; }, 1500); };
+          try { navigator.clipboard.writeText(txt).then(done, function () { var r = document.createRange(); r.selectNodeContents(pre); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); cp.textContent = 'Selected: press ⌘C'; }); } catch (e) { /* select fallback below */ }
+        };
+        act.appendChild(cp);
+        p.appendChild(act);
+      }
+
       var tabs = el('div', 'tabs');
       tabs.setAttribute('role', 'tablist');
       [['needs', 'Needs you (' + s.needs + ')'], ['filled', 'Filled (' + s.filled + ')']].forEach(function (t) {
@@ -209,6 +261,7 @@
         var txt = el('div', 'txt');
         txt.appendChild(el('div', 'lbl', it.label || 'Unlabelled field'));
         txt.appendChild(el('div', 'val' + (it.source === 'manual' ? ' ph' : ''), it.source === 'manual' ? (it.hint || 'Fill this in on the page') : it.value));
+        if (it.was) txt.appendChild(el('div', 'was', 'was “' + it.was + '” on the page'));
         row.appendChild(txt);
         if (it.source !== 'manual') row.appendChild(el('span', 'src ' + it.source, SRC_LABEL[it.source] || it.source));
         var acts = el('div', 'acts');

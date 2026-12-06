@@ -147,20 +147,26 @@
   }
 
   var HEAD_SEL = 'h1,h2,h3,h4,h5,h6,legend,[role="heading"],[class*="section-title"],[class*="sectionTitle"],[class*="section-header"],[class*="sectionHeader"],[data-automation-id*="Header"]';
+  // Component libraries nest a field 15–25 boxes deep (Oracle's date pickers), so look far enough up.
   function sectionHeading(el) {
     var node = el.parentElement;
-    for (var i = 0; i < 10 && node && node !== document.body; i++) {
+    for (var i = 0; i < 30 && node && node !== document.body; i++) {
       var hs = node.querySelectorAll(HEAD_SEL), best = null;
       for (var j = 0; j < hs.length; j++) {
         var h = hs[j];
         if (h.contains(el)) continue;
+        if (h.tagName === 'LEGEND' && h.parentElement && h.parentElement.contains(el)) continue; // the field's own caption ("To"), not a section
         if (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) best = h; // h is before el
       }
       if (best) { var t = textOf(best); if (t && t.length <= 120) return t; }
       node = node.parentElement;
     }
     var r = rootOf(el);
-    return r && r.host ? sectionHeading(r.host) : '';
+    if (r && r.host) return sectionHeading(r.host);
+    var hs2 = document.querySelectorAll(HEAD_SEL), last = null;
+    for (var k = 0; k < hs2.length; k++) if (!hs2[k].contains(el) && (hs2[k].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) last = hs2[k];
+    var lt = last && textOf(last);
+    return lt && lt.length <= 120 ? lt : '';
   }
 
   function nearbyText(el) {
@@ -242,6 +248,43 @@
     }
     return null;
   }
+  function D_clean(s) { return clean(s); }
+  // "Start Date" for a Month / Year box: from aria-labelledby, else the label of the row it sits in
+  function rowDateLabel(el) {
+    var ids = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+    for (var i = 0; i < ids.length; i++) {
+      var n = byId(el, ids[i]), t = n && clean(n.textContent);
+      if (t && /\bdate\b|\bfrom\b|\bto\b|start|end|joining|leaving/i.test(t) && !/^(month|year|day)$/i.test(t)) return t.replace(/\*/g, '').trim();
+    }
+    for (var p = el.parentElement, up = 0; p && up < 12; p = p.parentElement, up++) {
+      if (p.querySelectorAll('input, select, textarea').length > 3) break; // left the date row
+      var cap = p.querySelector('legend, .input-row__label, [class*="row__label"], [class*="group-label"], label');
+      var ct = cap && clean(cap.textContent).replace(/\*/g, '').trim();
+      if (ct && /\bdate\b|\bfrom\b|\bto\b|start|end/i.test(ct) && !/^(month|year|day)$/i.test(ct)) return ct;
+    }
+    return '';
+  }
+  // the date part an id / name spells out anywhere in it, not only at the end
+  function idPart(el) {
+    var src = [el.id || '', el.getAttribute('name') || '', el.getAttribute('aria-labelledby') || ''].join(' ').replace(/([a-z])([A-Z])/g, '$1 $2');
+    var segs = src.split(/[\s_\-.\[\]]+/).filter(Boolean);
+    for (var i = 0; i < segs.length; i++) for (var k in PART_RE) if (k !== 'day' && PART_RE[k].test(segs[i])) return k;
+    if (segs.some(function (x) { return /^(dd|day)$/i.test(x); })) return 'day';
+    return null;
+  }
+  // Empty a field we filled or the site pre-filled (a current job's end date): the widget's own ×, else the value.
+  function clearField(ref) {
+    var el = ref.el;
+    if (!el) return false;
+    if (ref.kind === 'select') { el.selectedIndex = 0; fire(el, 'change'); return true; }
+    var box = el.closest('.cx-select-container, [class*="select-container"], [class*="input-field-container"]') || el.parentElement;
+    var x = box && Array.prototype.filter.call(box.querySelectorAll('button, [role="button"], icon-clear, [class*="clear"]'), function (b) {
+      return /clear|remove value|remove/i.test((b.getAttribute('aria-label') || b.getAttribute('title') || '') + ' ' + String(b.className || ''));
+    })[0];
+    if (x) { clickLike(x); return true; }
+    setNative(el, ''); fire(el, 'input'); fire(el, 'change');
+    return true;
+  }
   function dateGroupLabel(el) {
     var node = el.parentElement;
     for (var i = 0; i < 4 && node; i++) {
@@ -317,10 +360,25 @@
   function isMultiPrompt(el, label) {
     return !!el.closest('[data-uxi-widget-type="multiselect"], [data-automation-id="multiSelectContainer"], [data-automation-id*="multiselect" i]') || /^type to add/i.test(label || '');
   }
+  // What a prompt holds: its pills ("India (+91)"), since the box itself is empty once a pick is made.
+  var PILL_SEL = '[data-automation-id="selectedItem"], [data-automation-id="selectedItemList"] > li, ul.pills > li, [class*="pill"]:not(input), [class*="chip"]:not(input)';
+  function promptValue(el) {
+    var box = el.closest('[data-automation-id="multiSelectContainer"], [data-uxi-widget-type="multiselect"], [data-automation-id^="formField-"]') || el.parentElement;
+    if (!box) return '';
+    var out = [];
+    box.querySelectorAll(PILL_SEL).forEach(function (n) {
+      if (n === el || n.contains(el) || !isShown(n)) return;
+      var opt = n.querySelector('[data-automation-id="promptOption"]');
+      var t = clean((opt && (opt.getAttribute('data-automation-label') || opt.textContent)) || n.textContent);
+      if (t && out.indexOf(t) === -1) out.push(t);
+    });
+    return out.join(', ');
+  }
   async function fillPrompt(el, values, multi) {
     var done = [];
-    var list = (multi ? values.slice(0, 15) : values.slice(0, 1)).filter(Boolean);
+    var list = (multi ? values.slice(0, 15) : values.slice(0, 3)).filter(Boolean);
     for (var i = 0; i < list.length; i++) {
+      if (!multi && done.length) break; // one pick is enough; later values are fallbacks
       var v = String(list[i]);
       var stale = visibleOptions(null);
       el.scrollIntoView({ block: 'center' });
@@ -337,7 +395,16 @@
         if (!opts.length) continue;
         var descs = opts.map(function (o) { return { value: '', text: textOf(o) }; });
         var idx = RF.matcher.matchOption(descs, [v]);
-        if (idx !== -1) { clickLike(opts[idx]); picked = true; }
+        if (idx !== -1) {
+          var had = promptValue(el);
+          clickLike(opts[idx]);
+          await sleep(350);
+          picked = promptValue(el) !== had || !!el.value === false && promptValue(el).indexOf(textOf(opts[idx])) !== -1;
+          if (!picked) { // try the checkbox in its row, as a person would
+            var row = opts[idx].closest('[role="option"]'), cb = row && row.querySelector('input[type="checkbox"], [role="checkbox"]');
+            if (cb) { clickLike(cb); await sleep(350); picked = promptValue(el) !== had; }
+          }
+        }
         else if (Date.now() - t0 > 1800) break;
       }
       if (picked) done.push(v);
@@ -442,17 +509,36 @@
       } else if (kind === 'combobox') {
         if (!isShown(el) && !isShown(el.parentElement)) return;
       } else {
-        if (!isShown(el) || !hasSize(el, 4)) return;
+        // Workday's date parts are 0x0 inputs (role=spinbutton) behind a visible "MM/YYYY" display
+        var hiddenPart = el.getAttribute('role') === 'spinbutton' && /date/i.test((el.getAttribute('data-automation-id') || '') + ' ' + String(el.parentElement && el.parentElement.className || '')) &&
+          isShown(el.closest('[data-automation-id*="dateInputWrapper"], [data-automation-id^="formField-"], [class*="date"]') || el.parentElement);
+        if (!hiddenPart && (!isShown(el) || !hasSize(el, 4))) return;
         if (getComputedStyle(el).opacity === '0' || el.getAttribute('aria-hidden') === 'true') return;
         if (el.readOnly && kind !== 'date' && !looksLikeDate(el, findLabel(el))) return;
       }
       var dd = baseDesc(el, kind);
       dd.label = findLabel(el) || (widget ? findLabel(widget) : '');
+      // Workday date boxes: hidden "current value is MM/YYYY" text labels the group, the box itself says
+      // "Month" / "Year", and the field's own caption ("From", "To") is the fieldset legend
+      var spinPart = el.getAttribute('role') === 'spinbutton' && /^(month|year|day)$/i.exec(clean(el.getAttribute('aria-label') || ''));
+      if (spinPart || /^current value is\b/i.test(dd.label)) {
+        var fsx = el.closest('fieldset'), lgx = fsx && fsx.querySelector('legend');
+        var cap = lgx ? clean(lgx.textContent).replace(/\*/g, '').trim() : rowDateLabel(el);
+        if (cap && !/^current value is\b/i.test(cap)) {
+          dd.label = cap;
+          if (spinPart) { dd.datePart = spinPart[1].toLowerCase(); dd.partLabel = spinPart[1]; }
+        }
+      }
+      // Workday names its dropdown buttons "Degree Select One Required" / "Degree B.Tech Required": the name is "Degree"
+      if (kind === 'combobox' && el.tagName === 'BUTTON') {
+        var shownTxt = clean(el.innerText || el.textContent || '');
+        dd.label = clean(dd.label.replace(/\b(select one|required)\b/gi, ' ').replace(shownTxt && shownTxt.length > 1 ? shownTxt : '\u0000', ' '));
+      }
       if (!dd.required) dd.required = starred(el);
       if (kind === 'text' && el.readOnly) dd.readonlyDate = true;
       if (kind === 'text' && isPrompt(el, dd.label)) { dd.prompt = true; dd.multi = isMultiPrompt(el, dd.label); }
       if (kind === 'text' || kind === 'select' || kind === 'combobox') {
-        var part = partOf(el, dd.label);
+        var part = !dd.datePart && partOf(el, dd.label);
         if (part && dd.label.length <= 8) {
           var gl = dateGroupLabel(el);
           if (gl) { dd.datePart = part; dd.partLabel = dd.label; dd.label = gl; }
@@ -461,6 +547,16 @@
         var pm = !dd.datePart && /^(.{2,60}?)[\s\-–:(]+(day|month|year)\)?$/i.exec(dd.label);
         if (pm && /\bdate\b/i.test(pm[1])) {
           dd.datePart = pm[2].toLowerCase(); dd.partLabel = pm[2]; dd.label = pm[1].trim();
+        }
+        // labelled only "Start Date", while its id / name says which part it is
+        // (id="year-startDate-47", name="startDate[month]", "endDateYear")
+        var ip = !dd.datePart && /\b(date|from|to|start|end|since|until|joining|leaving|passing|graduat)/i.test(dd.label) && idPart(el);
+        if (ip) { dd.datePart = ip; dd.partLabel = ip; }
+        // labelled only "Month" / "Year" / "Day" (its own caption): the date it belongs to is named on its row
+        var bare = !dd.datePart && /^(month|year|day|mm|yyyy|yy|dd)$/i.exec(D_clean(dd.label));
+        if (bare) {
+          var gl2 = rowDateLabel(el);
+          if (gl2) { dd.datePart = /^(m|month)/i.test(bare[1]) ? 'month' : /^(y)/i.test(bare[1]) ? 'year' : 'day'; dd.partLabel = dd.label; dd.label = gl2; }
         }
       }
       if (kind === 'file') dd.accept = el.getAttribute('accept') || '';
@@ -474,11 +570,24 @@
       }
       if (kind === 'combobox' && tag === 'BUTTON' && !dd.label) dd.label = clean(el.getAttribute('aria-label'));
       dd.section = sectionHeading(el);
+      // Workday marks its job / education blocks itself, whatever the employer calls the heading
+      // ("Where have you worked?"): use that so the fields are read as a job or an education entry
+      var wdBlock = el.closest('[data-automation-id*="workExperience" i], [data-automation-id*="education" i]');
+      var wdMark = wdBlock ? wdBlock.getAttribute('data-automation-id') : (/(^|[-_])(workExperience|education)-\d+/i.exec(el.id || '') || [])[2]; // id="workExperience-58--endDate-..."
+      if (wdMark) dd.section = (/education/i.test(wdMark) ? 'Education' : 'Work Experience') + (dd.section ? ' · ' + dd.section : '');
       var fs = el.closest('fieldset');
       dd.legend = fs ? textOf(fs.querySelector('legend')) : '';
       dd.context = nearbyText(el);
       descs.push(dd);
       els[dd.uid] = widget ? { kind: kind, el: el, box: widget } : { kind: kind, el: el };
+    });
+    // A name for the field that survives the site re-drawing it (React/Workday swap the element on
+    // every edit): what it is and where, never its random id. The n-th "City" in "Work Experience 2".
+    var count = {};
+    descs.forEach(function (d) {
+      var base = [d.kind, d.label, d.datePart || '', d.section || '', d.legend || '', d.name.replace(/\d{3,}/g, '#'), d.attrs.replace(/\d{3,}/g, '#')].join('|');
+      count[base] = (count[base] || 0) + 1;
+      d.sig = location.pathname + '|' + base + '|' + count[base];
     });
     return { descs: descs, els: els };
   }
@@ -511,6 +620,7 @@
       return el.value || '';
     }
     if (el.isContentEditable) return clean(el.textContent);
+    if (ref.kind === 'text' && isPrompt(el, '')) return el.value || promptValue(el);
     return el.value || '';
   }
 
@@ -556,7 +666,7 @@
       el.dispatchEvent(new PointerEvent('pointerup', opts));
       el.dispatchEvent(new MouseEvent('mouseup', opts));
     } catch (e) { /* older engines */ }
-    el.click();
+    selfClick(el);
   }
 
   // Resolves once the page has made no DOM changes for quietMs (or after maxMs at the latest).
@@ -619,13 +729,19 @@
     return dialShows(box, iso, code) !== false;
   }
 
+  // el.click() makes the browser fire a *trusted* change/input on checkboxes and radios; flag it as
+  // ours so it is not mistaken for the user's own edit (see watchUser in main.js).
+  function selfClick(el) {
+    RF._acting = (RF._acting || 0) + 1;
+    try { el.click(); } finally { RF._acting--; }
+  }
   function setChecked(el, want) {
     var on = el.checked || el.getAttribute('aria-checked') === 'true';
     if (on !== want) {
-      el.click();
+      selfClick(el);
       // Some custom widgets ignore click on the hidden input — click the label instead.
       var now = el.checked || el.getAttribute('aria-checked') === 'true';
-      if (now !== want) { var lab = el.closest('label') || (el.labels && el.labels[0]); if (lab) lab.click(); }
+      if (now !== want) { var lab = el.closest('label') || (el.labels && el.labels[0]); if (lab) selfClick(lab); }
     }
     return (el.checked || el.getAttribute('aria-checked') === 'true') === want;
   }
@@ -640,12 +756,15 @@
     var lbId = near && (near.getAttribute('aria-controls') || near.getAttribute('aria-owns'));
     if (lbId) {
       var lb = byId(near, lbId);
-      if (lb) out = Array.prototype.slice.call(lb.querySelectorAll('[role="option"], li'));
+      if (lb) out = Array.prototype.slice.call(lb.querySelectorAll('[role="option"], [role="gridcell"], li')); // Oracle lists choices as a grid
     }
     if (!out.length) roots.forEach(function (root) {
-      Array.prototype.forEach.call(root.querySelectorAll('[role="option"], [role="listbox"] [role="treeitem"], .select2-results__option, .chosen-results li.active-result, [class*="option"][id*="option"], [data-automation-id="promptOption"]'), function (o) { if (out.indexOf(o) === -1) out.push(o); });
+      Array.prototype.forEach.call(root.querySelectorAll('[role="option"], [role="listbox"] [role="treeitem"], .select2-results__option, .chosen-results li.active-result, [class*="option"][id*="option"], [data-automation-id="promptOption"], .cx-select__list-item'), function (o) { if (out.indexOf(o) === -1) out.push(o); });
     });
-    return out.filter(function (o) { return isShown(o) && !isOurs(o) && o.getAttribute('aria-disabled') !== 'true'; });
+    out = out.filter(function (o) { return isShown(o) && !isOurs(o) && o.getAttribute('aria-disabled') !== 'true'; });
+    // a row that contains another choice (Workday: menuItem around promptOption): keep only the inner one,
+    // clicking the row does nothing there
+    return out.filter(function (o) { return !out.some(function (x) { return x !== o && o.contains(x); }); });
   }
 
   // How many levels up from `el` until an ancestor contains `o` (smaller = closer).
@@ -677,8 +796,11 @@
       while (sb && sb.shadowRoot && sb.shadowRoot.activeElement) sb = sb.shadowRoot.activeElement;
       if (sb && sb.tagName === 'INPUT' && sb !== el && !isOurs(sb)) { setNative(sb, search); fire(sb, 'input', g.InputEvent || Event, { inputType: 'insertText', data: search }); fire(sb, 'keyup', KeyboardEvent, { key: search.slice(-1) }); }
     }
-    var t0 = Date.now(), triedArrow = false, triedShort = false;
-    while (Date.now() - t0 < 3000) {
+    var t0 = Date.now(), triedArrow = false, triedShort = false, triedAlt = false;
+    // other spellings to search for when one finds nothing ("12th", then "Higher Secondary", "High School")
+    var alts = (values || []).map(String).filter(function (v, i, a) { return v && v.length <= 60 && v.toLowerCase() !== search.toLowerCase() && a.indexOf(v) === i; }).slice(0, 4);
+    var nextAltAt = 2600, altIdx = 0, alt = alts[0] || '';
+    while (Date.now() - t0 < 4500 + Math.min(alts.length, 4) * 1500) { // server-backed lists (Oracle cities, pin codes, degrees) answer in 1–3 s
       await sleep(100);
       var all = visibleOptions(el);
       var opts = all.filter(function (o) { return stale.indexOf(o) === -1; });
@@ -697,6 +819,7 @@
       var elapsed = Date.now() - t0;
       if (isInput && !triedArrow && elapsed > 700 && !opts.length) { triedArrow = true; fire(el, 'keydown', KeyboardEvent, { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 }); }
       if (isInput && !triedShort && elapsed > 1500 && search.length > 4) { triedShort = true; typed(search.split(/[\s,(]/)[0]); }
+      if (isInput && altIdx < alts.length && elapsed > nextAltAt && !opts.length) { triedAlt = true; typed(alts[altIdx++]); nextAltAt = elapsed + 1500; } // "India" found nothing: try "+91", ...
     }
     if (isInput) typed('');
     fire(el, 'keydown', KeyboardEvent, { key: 'Escape', code: 'Escape', keyCode: 27 });
@@ -810,6 +933,6 @@
     snapshot: snapshot, restore: restore, highlight: highlight, unhighlight: unhighlight, unhighlightAll: unhighlightAll,
     focusField: focusField, optionTextFor: optionTextFor, sleep: sleep, clean: clean,
     syncWidget: syncWidget, fillPrompt: fillPrompt, sectionHeading: sectionHeading, isShown: isShown,
-    waitQuiet: waitQuiet, setDialCountry: setDialCountry, widgetShows: widgetShows, isPrompt: isPrompt
+    waitQuiet: waitQuiet, setDialCountry: setDialCountry, widgetShows: widgetShows, isPrompt: isPrompt, clearField: clearField
   };
 })(globalThis);
