@@ -58,22 +58,38 @@
     return (node.matches && node.matches(CTRL) ? 1 : 0) + node.querySelectorAll(CTRL).length;
   }
 
+  // A label's text without a hidden screen-reader copy of the field's value or placeholder
+  // (Avature: <label>Institution<span class="screenReaderVisibility">Select an option</span></label>
+  // read as "InstitutionSelect an option"). Other hidden text in a label is kept.
+  var SR_SEL = '.sr-only, .visually-hidden, .visuallyhidden, .screen-reader-text, [class*="screenReader" i]';
+  function labelText(node, el) {
+    if (!node || !node.querySelector || !node.querySelector(SR_SEL)) return textOf(node);
+    var own = el && el.tagName === 'SELECT' && el.selectedIndex >= 0 && el.options[el.selectedIndex] ? clean(el.options[el.selectedIndex].text) : clean(el && el.value);
+    var c = node.cloneNode(true), cut = false;
+    c.querySelectorAll(SR_SEL).forEach(function (n) {
+      var t = clean(n.textContent);
+      if (t && (/^(select|choose|pick)\b.{0,20}$/i.test(t) || (own && t === own))) { n.remove(); cut = true; }
+    });
+    var out = cut ? textOf(c) : '';
+    return out || textOf(node);
+  }
+
   function findLabel(el) {
     var t;
     var lb = el.getAttribute('aria-labelledby');
     if (lb) {
-      t = clean(lb.split(/\s+/).map(function (id) { var n = byId(el, id); return n && n !== el ? textOf(n) : ''; }).join(' '));
+      t = clean(lb.split(/\s+/).map(function (id) { var n = byId(el, id); return n && n !== el ? labelText(n, el) : ''; }).join(' '));
       if (t) return t;
     }
     t = clean(el.getAttribute('aria-label'));
     if (t && !/^(select|choose|search|type)\b/i.test(t)) return t;
     if (el.labels && el.labels.length) {
-      t = clean(Array.prototype.map.call(el.labels, textOf).join(' '));
+      t = clean(Array.prototype.map.call(el.labels, function (l) { return labelText(l, el); }).join(' '));
       if (t) return t;
     }
     if (el.id) {
       var l2 = rootOf(el).querySelector && rootOf(el).querySelector('label[for="' + cssEsc(el.id) + '"]');
-      if (l2) { t = textOf(l2); if (t) return t; }
+      if (l2) { t = labelText(l2, el); if (t) return t; }
     }
     var wrap = el.closest && el.closest('label');
     if (wrap) { t = textOf(wrap); if (t) return t; }
@@ -146,6 +162,19 @@
     return findLabel(first);
   }
 
+  // A labelled block of several fields is a section too, when no heading is closer (Avature:
+  // <p id="x-label">Work Experience</p><div role="group" aria-labelledby="x-label"> with the job rows).
+  // Not a single field's own group (a date's Month/Year, a radio or checkbox question).
+  function groupName(node, el) {
+    if (!node.getAttribute || !/^(group|region)$/.test(node.getAttribute('role') || '')) return '';
+    var lb = node.getAttribute('aria-labelledby');
+    var t = lb ? clean(lb.split(/\s+/).map(function (id) { var n = byId(node, id); return n && !n.contains(el) ? textOf(n) : ''; }).join(' ')) : clean(node.getAttribute('aria-label'));
+    // only a block whose name changes what its fields mean; other groups keep the heading above
+    if (!t || t.length > 60 || !/experience|employment|work history|career|internship|education|academic|qualification|schooling/i.test(t)) return '';
+    var fields = Array.prototype.filter.call(node.querySelectorAll('input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]), select, textarea'), isShown);
+    return fields.length >= 3 ? t : '';
+  }
+
   var HEAD_SEL = 'h1,h2,h3,h4,h5,h6,legend,[role="heading"],[class*="section-title"],[class*="sectionTitle"],[class*="section-header"],[class*="sectionHeader"],[data-automation-id*="Header"]';
   // Component libraries nest a field 15–25 boxes deep (Oracle's date pickers), so look far enough up.
   function sectionHeading(el) {
@@ -159,6 +188,8 @@
         if (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) best = h; // h is before el
       }
       if (best) { var t = textOf(best); if (t && t.length <= 120) return t; }
+      var gl = groupName(node, el);
+      if (gl) return gl;
       node = node.parentElement;
     }
     var r = rootOf(el);
@@ -791,13 +822,15 @@
       setNative(el, txt);
       fire(el, 'input', g.InputEvent || Event, { inputType: 'insertText', data: txt });
     };
+    var ownBox = null; // the search box select2 / chosen open for themselves
+    var typeOwn = function (txt) { setNative(ownBox, txt); fire(ownBox, 'input', g.InputEvent || Event, { inputType: 'insertText', data: txt }); fire(ownBox, 'keyup', KeyboardEvent, { key: txt.slice(-1) }); };
     if (isInput) { el.focus(); if (search) typed(search); }
     else if (search) {
       // select2 / chosen open a search box of their own; narrow long lists (countries) with it
       await sleep(200);
       var sb = document.activeElement;
       while (sb && sb.shadowRoot && sb.shadowRoot.activeElement) sb = sb.shadowRoot.activeElement;
-      if (sb && sb.tagName === 'INPUT' && sb !== el && !isOurs(sb)) { setNative(sb, search); fire(sb, 'input', g.InputEvent || Event, { inputType: 'insertText', data: search }); fire(sb, 'keyup', KeyboardEvent, { key: search.slice(-1) }); }
+      if (sb && sb.tagName === 'INPUT' && sb !== el && !isOurs(sb)) { ownBox = sb; typeOwn(search); }
     }
     var t0 = Date.now(), triedArrow = false, triedShort = false, triedAlt = false;
     // other spellings to search for when one finds nothing ("12th", then "Higher Secondary", "High School")
@@ -824,6 +857,8 @@
       if (isInput && !triedShort && elapsed > 1500 && search.length > 4) { triedShort = true; typed(search.split(/[\s,(]/)[0]); }
       // nothing listed fits (a fit returned above): "B.Tech" found nothing, try "Bachelor of Technology", "Bachelor", ...
       if (isInput && altIdx < alts.length && elapsed > nextAltAt) { triedAlt = true; typed(alts[altIdx++]); nextAltAt = elapsed + 1500; }
+      // the same in select2's own search box ("B.Tech" finds nothing on Avature, "Bachelor" finds "Bachelor's Degree")
+      else if (!isInput && ownBox && ownBox.isConnected && altIdx < alts.length && elapsed > nextAltAt) { triedAlt = true; typeOwn(alts[altIdx++]); nextAltAt = elapsed + 1500; }
     }
     if (isInput) typed('');
     fire(el, 'keydown', KeyboardEvent, { key: 'Escape', code: 'Escape', keyCode: 27 });
