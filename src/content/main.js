@@ -117,6 +117,8 @@
   // "Ltd" or ", TAMIL NADU" extra do not count as different.
   function sameAsProfile(cur, res, w) {
     if (!filled(cur)) return false;
+    // the site's "Other" for a school its list lacks (the name went into the "Other …" box)
+    if (/^edu\..*\.(school|university)$/.test(w.key || '') && /^others?$/i.test(String(cur).trim()) && w.ref.kind !== 'text') return true;
     var values = res.values;
     if (w.ref.kind !== 'text' || w.d.prompt || (w.d.options && w.d.options.length)) {
       if (M.matchOption([{ value: '', text: String(cur) }], values, res.numeric) !== -1) return true;
@@ -149,7 +151,7 @@
   // page changes kept doing that every few seconds, pulling the page away from the user.
   async function applyLimited(w, ref, d, values, numeric) {
     var el = ref && (ref.el || (ref.members && ref.members[0]));
-    if (!ref || ref.kind !== 'combobox') return apply(ref, d, values, numeric);
+    if (!ref || !(ref.kind === 'combobox' || serverList(ref, d))) return apply(ref, d, values, numeric);
     var bySig = !/^(exp|edu)\./.test(w.key || '') && w.d.sig; // entry forms open fresh boxes with the same name
     var k = (w.key || '') + '|' + values.slice(0, 3).join('|') + '#' + (state.fillGen || 0);
     var prev = (el && el.__rfTries && el.__rfTries.k === k && el.__rfTries) || (bySig && state.comboTries && state.comboTries[bySig] && state.comboTries[bySig].k === k && state.comboTries[bySig]) || null;
@@ -158,6 +160,33 @@
     var r = await apply(ref, d, values, numeric);
     if (!r.ok) { var t = { k: k, n: n + 1 }; if (el) el.__rfTries = t; if (bySig) (state.comboTries = state.comboTries || {})[bySig] = t; }
     return r;
+  }
+
+  // A hidden <select> drawn as a search box (select2) whose choices come from the server as you type:
+  // it holds only "Select an option" until searched (Avature's Institution, Type of Degree).
+  function serverList(ref, d) {
+    return !!(ref && ref.kind === 'select' && ref.box && Array.prototype.filter.call(ref.el.options, function (o) { return o.value; }).length === 0);
+  }
+
+  // A school the site's list lacks: its own instructions usually say to pick "Other" and type the name
+  // into the box that then appears. `opener` is the search box (or the box drawn for a hidden select).
+  async function otherSchool(ref, opener, d, values, scope) {
+    if (!/school|college|universit|institut/i.test(d.label || '') || !/^edu\./.test(d.__key || '') || !values[0]) return null;
+    var before = Array.prototype.slice.call((ref.el.closest(scope) || document).querySelectorAll('input, textarea')).filter(function (i) { return D.isShown(i); });
+    var oth = await D.fillCombobox(opener, ['Other', 'Others', 'Not Listed', 'Not in list']);
+    if (!oth) return null;
+    log('Picked ' + short(D.currentValue(ref)) + ' for ' + short(d.label) + ': ' + short(values[0]) + ' is not in the site\'s list');
+    var box = ref.el.closest(scope) || document;
+    var other = null;
+    for (var ow = 0; ow < 16 && !other; ow++) { // the site adds the name box a moment later
+      await D.sleep(250);
+      other = Array.prototype.filter.call(box.querySelectorAll('input[type="text"], input:not([type]), textarea'), function (i) {
+        if (i === ref.el || !D.isShown(i) || i.value || before.indexOf(i) !== -1) return false;
+        return true;
+      })[0] || null;
+    }
+    if (other) { D.typeInto(other, String(values[0])); log('Typed ' + short(values[0]) + ' into ' + short((other.id && (document.querySelector('label[for="' + other.id + '"]') || {}).textContent) || other.name)); }
+    return { ok: true, shown: 'Other: ' + values[0] };
   }
 
   // Apply a value to a field. Returns { ok, shown }.
@@ -212,6 +241,15 @@
         d.options = Array.prototype.map.call(ref.el.options, function (o) { return { value: o.value, text: D.clean(o.text) }; });
       }
       var idx = M.matchOption(d.options, values, numeric);
+      if (idx === -1 && serverList(ref, d)) { // still empty: search in its own box, like a person would
+        await D.fillCombobox(ref.box, values, numeric);
+        await D.sleep(200);
+        var si = ref.el.selectedIndex, so = si >= 0 && ref.el.options[si];
+        if (so && so.value) return { ok: true, shown: D.clean(so.text) };
+        var os = await otherSchool(ref, ref.box, d, values, 'fieldset, form');
+        if (os) return os;
+        return { ok: false };
+      }
       if (idx === -1) return { ok: false };
       D.selectOption(ref.el, idx);
       if (ref.box && !(await D.syncWidget(ref, d.options[idx].text))) return { ok: false };
@@ -239,25 +277,7 @@
     }
     if (kind === 'combobox') {
       var okc = await D.fillCombobox(ref.el, values, numeric);
-      if (!okc && /school|college|universit|institut/i.test(d.label || '') && /^edu\./.test(d.__key || '') && values[0]) {
-        // not in the site's list: its own instructions usually say to pick "Other" and type the name
-        var before = Array.prototype.slice.call((ref.el.closest('.profile-item-content, form, [class*="form"]') || document).querySelectorAll('input, textarea')).filter(function (i) { return D.isShown(i); });
-        var oth = await D.fillCombobox(ref.el, ['Other', 'Others', 'Not Listed', 'Not in list']);
-        if (oth) {
-          log('Picked ' + short(D.currentValue(ref)) + ' for ' + short(d.label) + ': ' + short(values[0]) + ' is not in the site\'s list');
-          var box = ref.el.closest('.profile-item-content, form, [class*="form"]') || document;
-          var other = null;
-          for (var ow = 0; ow < 16 && !other; ow++) { // the site adds the name box a moment later
-            await D.sleep(250);
-            other = Array.prototype.filter.call(box.querySelectorAll('input[type="text"], input:not([type]), textarea'), function (i) {
-              if (i === ref.el || !D.isShown(i) || i.value || before.indexOf(i) !== -1) return false;
-              return true;
-            })[0] || null;
-          }
-          if (other) { D.typeInto(other, String(values[0])); log('Typed ' + short(values[0]) + ' into ' + short((other.id && (document.querySelector('label[for="' + other.id + '"]') || {}).textContent) || other.name)); }
-          return { ok: true, shown: 'Other: ' + values[0] };
-        }
-      }
+      if (!okc) { var oc = await otherSchool(ref, ref.el, d, values, '.profile-item-content, form, [class*="form"]'); if (oc) return oc; }
       return { ok: okc, shown: okc ? (D.currentValue(ref) || values[0] || '') : '' };
     }
     return { ok: false };
@@ -345,7 +365,9 @@
       var fam = /^exp\./.test(w.key) ? 'exp' : /^edu\.auto\./.test(w.key) ? 'edu' : null;
       if (!fam) return;
       var k = w.key + '|' + (w.d.datePart || '');
-      if (idx[fam] === -1 || seen[fam][k]) { idx[fam]++; seen[fam] = {}; }
+      // "Other Institution" after "Institution" (shown once Other is picked) is the same entry, not the next one
+      var otherBox = seen[fam][k] && /^(other|if other|please specify)\b/i.test(w.d.label || '');
+      if (idx[fam] === -1 || (seen[fam][k] && !otherBox)) { idx[fam]++; seen[fam] = {}; }
       seen[fam][k] = 1;
       w.d.groupIndex = idx[fam];
       groups[fam] = idx[fam] + 1;
@@ -961,10 +983,38 @@
       });
       var gs = Object.keys(byG).map(Number).sort(function (a, b) { return a - b; });
       var map = {}, used = {};
+      var valOf = function (g, re) { return byG[g].filter(function (w) { return re.test(w.key); }).map(function (w) { return D.currentValue(w.ref) || ''; }).join(' '); };
+      var named = function (k, tw) { return ents[k].strong.some(function (n) { return filled(n) && namedIn(n, tw); }); };
+      // A job is known by its title too: a résumé import can put one employer into every row (Avature put the
+      // first job's employer into all five), and matching by employer alone then left the other four rows uncorrected.
+      // Title + employer first, then the same title (or a close one with the same start month), then employer.
+      if (fam === 'exp') {
+        var titleFits = function (g, k, loose) {
+          var bt = valOf(g, /^exp\.title$/), et = ents[k].weak[0];
+          if (!filled(bt) || !filled(et)) return false;
+          var o = titleOverlap(bt, et);
+          if (o >= 0.99 && titleWords(bt).length === titleWords(et).length) return true;
+          return loose && o >= 0.6 && !!ents[k].date && monthYear(valOf(g, /^exp\.start$/)) === ents[k].date;
+        };
+        // by title only when the row's employer does not name another job still unplaced (then the employer wins, as before)
+        var otherNamed = function (g, k) { var tw = words(valOf(g, /company/)); return tw.length && ents.some(function (e, j) { return j !== k && !used[j] && named(j, tw); }); };
+        [function (g, k) { return named(k, words(valOf(g, /company/))) && titleFits(g, k, true); },
+          function (g, k) { return titleFits(g, k, false) && !otherNamed(g, k); },
+          function (g, k) { return titleFits(g, k, true) && !otherNamed(g, k); }].forEach(function (fits) {
+          gs.forEach(function (g) {
+            if (map[g] !== undefined) return;
+            var hit = [];
+            for (var k = 0; k < ents.length; k++) if (!used[k] && fits(g, k)) hit.push(k);
+            if (hit.length === 1) { map[g] = hit[0]; used[hit[0]] = true; } // two jobs with one title: not by title
+          });
+        });
+      }
       gs.forEach(function (g) {
-        var tw = words(byG[g].filter(function (w) { return /company|school|university/.test(w.key); }).map(function (w) { return D.currentValue(w.ref) || ''; }).join(' '));
+        if (map[g] !== undefined) return;
+        // "Other" is the site's pick for a school not in its list; the name is in the "Other …" box
+        var tw = words(valOf(g, /company|school|university/)).filter(function (x) { return !/^others?$/.test(x); });
         if (!tw.length) return;
-        for (var k = 0; k < ents.length; k++) if (!used[k] && ents[k].strong.some(function (n) { return filled(n) && namedIn(n, tw); })) { map[g] = k; used[k] = true; return; }
+        for (var k = 0; k < ents.length; k++) if (!used[k] && named(k, tw)) { map[g] = k; used[k] = true; return; }
         map[g] = -1; // names something that is not in the profile: leave that block alone
       });
       var nxt = 0;

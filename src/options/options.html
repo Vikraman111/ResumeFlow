@@ -117,8 +117,8 @@
           <div class="field span-2" id="ai-model-wrap">
             <label for="ai-model">Model</label>
             <div class="row">
-              <input type="text" id="ai-model" list="ai-models" spellcheck="false">
-              <datalist id="ai-models"></datalist>
+              <select id="ai-model-pick" hidden></select>
+              <input type="text" id="ai-model" spellcheck="false" placeholder="Model name">
               <button class="btn" id="ai-load" type="button">Load models</button>
             </div>
             <div class="help" id="ai-model-help"></div>

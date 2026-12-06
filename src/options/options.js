@@ -552,7 +552,7 @@
       $('ai-base-help').textContent = p.id === 'ollama' ? 'Ollama\'s default address. Don\'t skip the OLLAMA_ORIGINS step in the laptop guide.' : p.id === 'lmstudio' ? 'LM Studio\'s default server address.' : 'Base URL of an OpenAI-compatible server, ending in /v1.';
       $('ai-model').value = (ai.models && ai.models[id]) || p.defaultModel || '';
       $('ai-model-help').textContent = p.hint || (p.local ? 'Press "Load models" to list the models on your computer.' : 'The default works. "Load models" lists everything your key can use.');
-      $('ai-models').textContent = '';
+      showModelList([]);
     }
     refreshConsent();
   }
@@ -564,6 +564,21 @@
     var ai = aiDraft, id = ai.provider;
     ai.keys[id] = $('ai-key').value.trim(); ai.baseUrls[id] = $('ai-base').value.trim(); ai.models[id] = $('ai-model').value.trim();
     return ai;
+  }
+  // Loaded models go in a real dropdown that always lists all of them (the old suggestion list only
+  // showed names matching what was already typed, so the box had to be cleared to see the others).
+  // "Type a model name…" at the end brings back the text box for a model that is not listed.
+  var TYPE_OWN = '__type_own__';
+  function showModelList(models) {
+    var pick = $('ai-model-pick'), box = $('ai-model'), cur = box.value.trim();
+    pick.textContent = '';
+    if (!models.length) { pick.hidden = true; box.hidden = false; return; }
+    var list = models.slice();
+    if (cur && list.indexOf(cur) === -1) list.unshift(cur);
+    list.forEach(function (m) { pick.appendChild(h('option', { value: m, text: m })); });
+    pick.appendChild(h('option', { value: TYPE_OWN, text: 'Type a model name…' }));
+    pick.value = cur && list.indexOf(cur) !== -1 ? cur : list[0];
+    pick.hidden = false; box.hidden = true;
   }
   function setTestOut(t, ok) { var o = $('ai-test-out'); o.textContent = t; o.className = 'test-out ' + (t ? (ok ? 'ok' : 'err') : ''); }
   async function saveAI() {
@@ -577,6 +592,11 @@
   function setupAI() {
     $('ai-provider').addEventListener('change', function () { currentAI(); aiDraft.provider = this.value; refreshAIFields(); setDirty(true); });
     ['ai-key', 'ai-base', 'ai-model'].forEach(function (id) { $(id).addEventListener('input', function () { currentAI(); setDirty(true); }); });
+    $('ai-model-pick').addEventListener('change', function () {
+      if (this.value === TYPE_OWN) { this.hidden = true; var box = $('ai-model'); box.hidden = false; box.value = ''; box.focus(); }
+      else $('ai-model').value = this.value;
+      currentAI(); setDirty(true);
+    });
     $('ai-save').addEventListener('click', function () { saveAI(); });
     window.addEventListener('beforeunload', function (e) { if (aiDirty) { e.preventDefault(); e.returnValue = ''; } });
     $('ai-consent-btn').addEventListener('click', function () { RF.providers.requestConsent().then(refreshConsent); });
@@ -585,10 +605,9 @@
       var b = this; b.disabled = true; b.textContent = 'Loading…';
       try {
         var res = await send({ type: 'RF_LIST_MODELS', ai: currentAI(), providerId: aiDraft.provider });
-        var dl = $('ai-models'); dl.textContent = '';
-        res.models.forEach(function (m) { dl.appendChild(h('option', { value: m })); });
-        setTestOut(res.models.length ? res.models.length + ' models found. Click the Model box to choose one, then press Save.' : 'No models found. For Ollama, run "ollama pull llama3.1:8b" first.', !!res.models.length);
-        if (res.models.length && !$('ai-model').value) { $('ai-model').value = res.models[0]; currentAI(); setDirty(true); }
+        if (res.models.length && !$('ai-model').value.trim()) { $('ai-model').value = res.models[0]; currentAI(); setDirty(true); }
+        showModelList(res.models);
+        setTestOut(res.models.length ? res.models.length + ' models found. Pick one in the Model list, then press Save.' : 'No models found. For Ollama, run "ollama pull llama3.1:8b" first.', !!res.models.length);
       } catch (e) { setTestOut(e.message, false); }
       b.disabled = false; b.textContent = 'Load models';
     });

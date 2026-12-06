@@ -171,6 +171,8 @@
       if (/^(job |work |company |employer |employment |organi[sz]ation )?(state|province|state province|state region|region)$/.test(L)) return { key: 'exp.state', score: 80 };
       if (/^(job |work |company |employer |employment |organi[sz]ation )?(city|town|city town)$/.test(L)) return { key: 'exp.city', score: 80 };
       if (d.kind === 'checkbox' && /current(ly)? (work|working|employed|job)|i (currently )?work here|present|till date|still work/.test(L)) return { key: 'exp.current', score: 85 };
+      // a Yes / No question in the job's row ("Current Position?")
+      if ((d.kind === 'select' || d.kind === 'radio' || d.kind === 'combobox') && /^(is this (your )?)?(current|present) (position|job|role|employer|company|employment)\s*\??$|^(do you |i )?currently work here\s*\??$/.test(L)) return { key: 'exp.current', score: 85 };
       if (/^(job |position |role )?title$|^designation$|^role$|^position$|job title|designation/.test(L) && !/applying|applied/.test(L)) return { key: 'exp.title', score: 85 };
       if (/^company$|company( name)?$|^employer( name)?$|organi[sz]ation( name)?$/.test(L)) return { key: 'exp.company', score: 85 };
       if (/^(job |work |company |employer |employment |organi[sz]ation )?location$/.test(L)) return { key: 'exp.location', score: 80 };
@@ -189,7 +191,7 @@
     if (isEduContext(d) && /most recent|current education|latest education|highest (education|qualification)\??$/.test(L) && (d.kind === 'radio' || d.kind === 'select' || d.kind === 'combobox' || d.kind === 'checkbox')) return { key: 'edu.auto.isLatest', score: 80 };
     // a plain "Degree" in one education entry's form (Oracle): that entry's degree, not always the UG one
     // ("degree" alone reads as a UG marker, so this skips the label check above)
-    if (isEduContext(d) && !levelIn(d.section) && !levelIn(d.legend) && /^(degree|degree type|degree level|qualification)$/.test(L) && d.kind !== 'checkbox') return { key: 'edu.auto.degree', score: 80 };
+    if (isEduContext(d) && !levelIn(d.section) && !levelIn(d.legend) && /^(degree|degree type|type of degree|degree level|level of degree|qualification)$/.test(L) && d.kind !== 'checkbox') return { key: 'edu.auto.degree', score: 80 };
     return null;
   }
 
