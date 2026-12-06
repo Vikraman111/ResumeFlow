@@ -49,6 +49,36 @@ This creates `dist/chrome` and `dist/firefox`. It needs Node 18+ and has no runt
 
 The settings page opens after install with a four-step checklist. Data from ResumeFlow v2, including a Groq key, is migrated automatically.
 
+### Install with git (easiest to keep up to date)
+
+Needs git and Node 18+. There is nothing to `npm install` for this.
+
+```bash
+git clone https://github.com/Vikraman111/ResumeFlow.git ~/ResumeFlow
+cd ~/ResumeFlow && node scripts/build.mjs
+```
+
+Then load `~/ResumeFlow/dist/chrome` as above (*Load unpacked*).
+
+### Update
+
+**Installed with git:**
+
+```bash
+cd ~/ResumeFlow && git pull && node scripts/build.mjs
+```
+
+Then open `chrome://extensions` and press reload (↻) on ResumeFlow.
+
+- Build after every pull. `dist/` is not in the repository, so pulling alone changes nothing.
+- `main` always holds the latest release.
+
+**Installed from a release zip:** download the new `resumeflow-chrome-x.y.z.zip` from [Releases](https://github.com/Vikraman111/ResumeFlow/releases), unzip it over the old files in the same folder, and press reload (↻) on ResumeFlow in `chrome://extensions`.
+
+**Keep the same folder.** Chrome names an unpacked extension by its folder. Loaded from a new folder, it starts with an empty profile. To move it, press *Export backup* in Settings first, then *Import backup* after loading it from the new folder.
+
+**Firefox:** a temporary add-on is removed on restart, so the git route does not suit Firefox. Use the signed version (see above).
+
 ## Use
 
 1. **Settings:** add your resume, check the profile (fields marked *asked often* matter most), and optionally choose an AI helper.
