@@ -748,6 +748,7 @@
 
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
+  var EMPTY_ROW = /^\s*$|^(no (results?|matches|matching (results|items|options|records)|options|items|data|records|values|suggestions)( were| was)?( found| available)?|nothing (found|to show|matches)|(loading|searching)\b|type (at least|to search)|start typing)/i;
   function visibleOptions(near) {
     var roots = [document];
     var r = near && rootOf(near);
@@ -761,7 +762,9 @@
     if (!out.length) roots.forEach(function (root) {
       Array.prototype.forEach.call(root.querySelectorAll('[role="option"], [role="listbox"] [role="treeitem"], .select2-results__option, .chosen-results li.active-result, [class*="option"][id*="option"], [data-automation-id="promptOption"], .cx-select__list-item'), function (o) { if (out.indexOf(o) === -1) out.push(o); });
     });
-    out = out.filter(function (o) { return isShown(o) && !isOurs(o) && o.getAttribute('aria-disabled') !== 'true'; });
+    // "No results were found." / "Loading…" rows are messages, not choices (Oracle draws them as list rows);
+    // counting them as options stopped the search from trying the other spellings
+    out = out.filter(function (o) { return isShown(o) && !isOurs(o) && o.getAttribute('aria-disabled') !== 'true' && !EMPTY_ROW.test(clean(o.textContent || '')); });
     // a row that contains another choice (Workday: menuItem around promptOption): keep only the inner one,
     // clicking the row does nothing there
     return out.filter(function (o) { return !out.some(function (x) { return x !== o && o.contains(x); }); });
@@ -819,7 +822,8 @@
       var elapsed = Date.now() - t0;
       if (isInput && !triedArrow && elapsed > 700 && !opts.length) { triedArrow = true; fire(el, 'keydown', KeyboardEvent, { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 }); }
       if (isInput && !triedShort && elapsed > 1500 && search.length > 4) { triedShort = true; typed(search.split(/[\s,(]/)[0]); }
-      if (isInput && altIdx < alts.length && elapsed > nextAltAt && !opts.length) { triedAlt = true; typed(alts[altIdx++]); nextAltAt = elapsed + 1500; } // "India" found nothing: try "+91", ...
+      // nothing listed fits (a fit returned above): "B.Tech" found nothing, try "Bachelor of Technology", "Bachelor", ...
+      if (isInput && altIdx < alts.length && elapsed > nextAltAt) { triedAlt = true; typed(alts[altIdx++]); nextAltAt = elapsed + 1500; }
     }
     if (isInput) typed('');
     fire(el, 'keydown', KeyboardEvent, { key: 'Escape', code: 'Escape', keyCode: 27 });

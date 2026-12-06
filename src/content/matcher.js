@@ -99,9 +99,9 @@
 
     // Contact
     R('countryCode', { ac: ['tel-country-code'], label: [/country ?code|dial(l)?ing ?code|\bisd\b|phone code|calling code/], attr: [/country ?code|dial ?code|\bisd\b|phone ?code|calling ?code/], not: [/\bwith\b|number|\bno\b|mobile no|phone no/] }),
-    R('contact.email', { ac: ['email'], type: ['email'], label: [/e ?mail/], attr: [/e ?mail/], not: [/alternate|alternative|secondary|other|referr|manager|father|mother|guardian|personal email of|hr\b|recruiter/] }),
+    R('contact.email', { ac: ['email'], type: ['email'], label: [/e ?mail/], attr: [/e ?mail/], not: [/alternate|alternative|secondary|other|referr|manager|supervisor|reference|referee|father|mother|guardian|personal email of|hr\b|recruiter/] }),
     R('contact.altPhone', { label: [/(alternate|alternative|secondary|other|alt|additional|second) (phone|mobile|contact|number|no)/], attr: [/(alternate|alternative|secondary|alt|other) ?(phone|mobile|contact|number)/] }),
-    R('contact.phone', { ac: ['tel', 'tel-national', 'mobile'], type: ['tel'], label: [/\bphone\b|\bmobile\b|contact (no|number)|\bcell\b|whats ?app|\bmob\b|telephone|\bcontact\b/], attr: [/\bphone\b|\bmobile\b|\bmob\b|contact ?(no|number)|\bcell\b|whats ?app|\btel\b/], not: [/alternate|alternative|secondary|\bother\b|\balt\b|additional|emergency|landline|referr|father|mother|guardian|extension|\bext\b|office|otp|verify|email|pin ?code|zip|postal|device|phone type|type of phone/] }),
+    R('contact.phone', { ac: ['tel', 'tel-national', 'mobile'], type: ['tel'], label: [/\bphone\b|\bmobile\b|contact (no|number)|\bcell\b|whats ?app|\bmob\b|telephone|\bcontact\b/], attr: [/\bphone\b|\bmobile\b|\bmob\b|contact ?(no|number)|\bcell\b|whats ?app|\btel\b/], not: [/alternate|alternative|secondary|\bother\b|\balt\b|additional|emergency|landline|referr|supervisor|manager|reference|referee|father|mother|guardian|extension|\bext\b|office|otp|verify|email|pin ?code|zip|postal|device|phone type|type of phone/] }),
     R('phoneType', { kinds: ['select', 'radio', 'combobox'], label: [/phone (device )?type|device type|type of phone/], attr: [/phone ?(device ?)?type|device ?type/] }),
     R('contact.linkedin', { label: [/linked ?in/], attr: [/linked ?in/], ph: [/linkedin/] }),
     R('contact.github', { label: [/git ?hub/], attr: [/git ?hub/], ph: [/github/] }),
@@ -167,13 +167,13 @@
     if (Lf && Lf !== L) { var r = contextKey(Object.assign({}, d, { label: String(d.label).replace(/\([^)]*\)/g, ' ') }), Lf); if (r) return r; }
     if (isWorkContext(d)) {
       // where that job was, not where you live
-      if (/^(job |work |company )?country( region)?$/.test(L)) return { key: 'exp.country', score: 80 };
-      if (/^(job |work |company )?(state|province|state province|state region|region)$/.test(L)) return { key: 'exp.state', score: 80 };
-      if (/^(job |work |company )?(city|town|city town)$/.test(L)) return { key: 'exp.city', score: 80 };
+      if (/^(job |work |company |employer |employment |organi[sz]ation )?country( region)?$/.test(L)) return { key: 'exp.country', score: 80 };
+      if (/^(job |work |company |employer |employment |organi[sz]ation )?(state|province|state province|state region|region)$/.test(L)) return { key: 'exp.state', score: 80 };
+      if (/^(job |work |company |employer |employment |organi[sz]ation )?(city|town|city town)$/.test(L)) return { key: 'exp.city', score: 80 };
       if (d.kind === 'checkbox' && /current(ly)? (work|working|employed|job)|i (currently )?work here|present|till date|still work/.test(L)) return { key: 'exp.current', score: 85 };
       if (/^(job |position |role )?title$|^designation$|^role$|^position$|job title|designation/.test(L) && !/applying|applied/.test(L)) return { key: 'exp.title', score: 85 };
       if (/^company$|company( name)?$|^employer( name)?$|organi[sz]ation( name)?$/.test(L)) return { key: 'exp.company', score: 85 };
-      if (/^(job |work |company )?location$/.test(L)) return { key: 'exp.location', score: 80 };
+      if (/^(job |work |company |employer |employment |organi[sz]ation )?location$/.test(L)) return { key: 'exp.location', score: 80 };
       if (/^(from|start|start date|from date|joining date|date of joining|start month|start year)$/.test(L)) return { key: 'exp.start', score: 85 };
       if (/^(to|end|end date|to date|till|relieving date|leaving date|end month|end year)$/.test(L)) return { key: 'exp.end', score: 85 };
       if (/description|responsibilit|role summary|achievements|what did you do|job duties/.test(L) && d.kind === 'textarea') return { key: 'exp.description', score: 80 };
@@ -183,6 +183,7 @@
       if (/^(to|end|end date|end year|to year|actual or expected|expected|graduation date|completion date)/.test(L)) return { key: 'edu.auto.year', score: 80 };
       if (/^(overall )?(result|gpa|grade|score)/.test(L)) return { key: 'edu.auto.score', score: 80 };
       if (/field of study|^major$|^discipline$/.test(L)) return { key: 'edu.auto.branch', score: 80 };
+      if (/^(school |college |institution |institute |university )?country( region)?$/.test(L)) return { key: 'edu.auto.country', score: 80 };
     }
     // "Most recent or current education" Yes / No in one education entry's form
     if (isEduContext(d) && /most recent|current education|latest education|highest (education|qualification)\??$/.test(L) && (d.kind === 'radio' || d.kind === 'select' || d.kind === 'combobox' || d.kind === 'checkbox')) return { key: 'edu.auto.isLatest', score: 80 };
@@ -260,7 +261,15 @@
       if (!best || score > best.score) best = { key: key, score: score };
       if (score >= 100) break;
     }
+    // A bare "Category" is the reservation category only when its own choices say so (General / OBC /
+    // SC / ST...). Elsewhere it means something else (a disability category, a job category); a search
+    // box that shows no choices yet is left alone rather than typed "General" into.
+    if (best && best.key === 'personal.category' && !/caste|reservation|social category|communit/.test(L + ' ' + A) && !reservationChoices(d.options)) return null;
     return best;
+  }
+  function reservationChoices(opts) {
+    var n = (opts || []).filter(function (o) { return /^(general|gen|ur|unreserved|open|oc|obc\b.*|sc|st|ews|bc|mbc|scheduled (caste|tribe)s?|other backward class(es)?)$/.test(norm(o.text)); }).length;
+    return n >= 2;
   }
 
   // ---------- safety ----------
@@ -277,6 +286,14 @@
 
   // ---------- formatting ----------
   function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function monthNum(m) {
+    if (!filled(m)) return 0;
+    var n = parseInt(m, 10);
+    if (n >= 1 && n <= 12) return n;
+    var t = lower(m).slice(0, 3);
+    for (var i = 0; i < 12; i++) if (MONTHS[i].toLowerCase().slice(0, 3) === t) return i + 1;
+    return 0;
+  }
   function parseISODate(s) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''));
     return m ? { y: +m[1], m: +m[2], d: +m[3] } : null;
@@ -393,6 +410,39 @@
     hsc: ['Higher Secondary', 'High School', '12th', 'HS', 'Class XII', 'HSC', 'Intermediate', 'Senior Secondary', 'High School Diploma'],
     ssc: ['Secondary', 'High School', '10th', 'Class X', 'SSC', 'Matriculation', 'HS']
   };
+  // Sites list degrees either way: "B.Tech" on one, "Bachelor of Technology" or just "Bachelor's" on another.
+  // Each degree's other spellings (first = full name); B.Tech and B.E are taken as each other's nearest.
+  var DEGREE_FORMS = {
+    btech: ['Bachelor of Technology', 'B.Tech', 'BTech', 'B Tech', 'B.E', 'BE', 'Bachelor of Engineering'],
+    be: ['Bachelor of Engineering', 'B.E', 'BE', 'B.Tech', 'Bachelor of Technology'],
+    bsc: ['Bachelor of Science', 'B.Sc', 'BSc'], bca: ['Bachelor of Computer Applications', 'BCA'],
+    bcom: ['Bachelor of Commerce', 'B.Com', 'BCom'], ba: ['Bachelor of Arts', 'B.A', 'BA'],
+    bba: ['Bachelor of Business Administration', 'BBA'], barch: ['Bachelor of Architecture', 'B.Arch'],
+    bpharm: ['Bachelor of Pharmacy', 'B.Pharm'], bdes: ['Bachelor of Design', 'B.Des'],
+    mtech: ['Master of Technology', 'M.Tech', 'MTech', 'M Tech', 'M.E', 'ME', 'Master of Engineering'],
+    me: ['Master of Engineering', 'M.E', 'ME', 'M.Tech', 'Master of Technology'],
+    msc: ['Master of Science', 'M.Sc', 'MSc'], mca: ['Master of Computer Applications', 'MCA'],
+    mcom: ['Master of Commerce', 'M.Com', 'MCom'], ma: ['Master of Arts', 'M.A', 'MA'],
+    mba: ['Master of Business Administration', 'MBA'], phd: ['Doctor of Philosophy', 'PhD', 'Ph.D']
+  };
+  function degreeKey(deg) {
+    var k = norm(deg).replace(/\s+/g, '');
+    if (DEGREE_FORMS[k]) return k;
+    for (var x in DEGREE_FORMS) if (norm(DEGREE_FORMS[x][0]).replace(/\s+/g, '') === k) return x;
+    return null;
+  }
+  // The profile's degree as written first, then its full name / short form, then the level word
+  // ("Bachelor") a search box can list everything under, then the generic level answers.
+  function degreeCandidates(deg, lv) {
+    var syn = DEGREE_SYN[lv] || [];
+    if (!filled(deg)) return syn;
+    var own = String(deg).replace(/\s*\/\s*.*/, '');
+    var k = degreeKey(own), forms = k ? DEGREE_FORMS[k] : [];
+    var level = /^b|bachelor/i.test(k || own) ? 'Bachelor' : /^m|master/i.test(k || own) ? 'Master' : /^ph|doctor/i.test(k || own) ? 'Doctorate' : '';
+    var list = [deg, own, forms[0], level].concat(forms.slice(1), [String(own).replace(/\./g, '')], syn);
+    var seen = {};
+    return list.filter(function (v) { var n = norm(v); if (!filled(v) || seen[n]) return false; seen[n] = true; return true; });
+  }
   // Education levels the user filled, highest first — entry #1 on a form gets the highest.
   function filledLevels(p) {
     return ['pg', 'ug', 'diploma', 'hsc', 'ssc'].filter(function (l) {
@@ -548,22 +598,24 @@
       if (attr === 'year' || attr === 'startYear') {
         var y = e[attr];
         if (!filled(y)) return null;
-        if (d.inputType === 'date') return out(y + '-06-01');
-        if (d.inputType === 'month') return out(y + '-06');
+        var mo = monthNum(e[attr === 'year' ? 'endMonth' : 'startMonth']); // optional, from Settings
+        if (d.inputType === 'date') return out(y + '-' + pad(mo || 6) + '-01');
+        if (d.inputType === 'month') return out(y + '-' + pad(mo || 6));
+        if (d.datePart && mo) return out(y + '-' + pad(mo) + '-01'); // Month / Year boxes: both parts
         return out(String(y), { n: parseInt(y, 10), unit: 'year' });
       }
       if (attr === 'degree') {
-        var syn = DEGREE_SYN[lv] || [];
-        return out(filled(e.degree) ? [e.degree, String(e.degree).replace(/\./g, ''), String(e.degree).replace(/\s*\/\s*.*/, '')].concat(syn) : syn);
+        return out(degreeCandidates(e.degree, lv));
       }
+      if (attr === 'country') { var ec = e.country || get('address.current.country') || 'India'; return out(/india/i.test(ec) ? ['India', 'IN', 'IND'] : [ec]); }
       if (attr === 'board') return out(filled(e.board) ? [e.board, String(e.board).replace(/\s*board$/i, ''), /state/i.test(e.board) ? 'State Board' : e.board] : []);
       return out(e[attr]);
     }
     if (key === 'edu.highest') {
       var h = get('edu.highest');
       var map = {
-        'Post-graduation': [get('edu.pg.degree'), 'Post Graduation', 'Post Graduate', 'Postgraduate', 'Masters', "Master's Degree", 'Master', 'PG'],
-        'Graduation': [get('edu.ug.degree'), 'Graduation', 'Graduate', "Bachelor's Degree", 'Bachelors', 'Bachelor', 'Under Graduate', 'UG', 'Degree'],
+        'Post-graduation': degreeCandidates(get('edu.pg.degree'), 'pg').concat(['Post Graduation', 'Post Graduate', 'Postgraduate', 'Masters', "Master's Degree", 'Master', 'PG']),
+        'Graduation': degreeCandidates(get('edu.ug.degree'), 'ug').concat(['Graduation', 'Graduate', "Bachelor's Degree", 'Bachelors', 'Bachelor', 'Under Graduate', 'UG', 'Degree']),
         'Diploma': ['Diploma'],
         'Class 12': ['12th', 'Class XII', 'Class 12', 'Higher Secondary', 'Intermediate', 'HSC']
       };
@@ -681,10 +733,14 @@
     return new RegExp('(^| )' + esc + '( |$)').test(hay);
   }
 
+  var DEG_LEVEL = /^(bachelor|master|doctorate|doctoral)s?( degree)?$|^(under ?graduate|post ?graduate|graduate|graduation|post graduation|ug|pg)( degree)?$/;
+  var DEG_NAMED = /\b(bachelor|master|doctor)s? (of|in) [a-z]|^(b|m) ?(tech|e|sc|com|a|ca|ba|arch|pharm|des|ed|eng)\b|^(mba|mca|bca|bba|ph ?d)\b/;
   function scoreOption(cand, o) {
     var c = norm(cand), t = norm(o.text), v = norm(o.value);
     if (!c) return 0;
     if (c === t || c === v) return 100;
+    // a level word ("Bachelor", "Graduate") never picks one particular degree ("Bachelor of Arts")
+    if (DEG_LEVEL.test(c) && DEG_NAMED.test(t)) return 0;
     if (YES.test(c) && YES.test(t) && c.length <= 4) return 95;
     if (NO.test(c) && NO.test(t) && c.length <= 3) return 95;
     if (t.length >= 2 && (t.indexOf(c + ' ') === 0 || (c.length >= 2 && c.indexOf(t + ' ') === 0))) return 80;

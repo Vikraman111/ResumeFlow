@@ -5,7 +5,7 @@
   var RF = g.RF = g.RF || {};
   var M, D;
 
-  var state = RF.state = RF.state || { running: false, items: [], refs: {}, seen: {}, asked: {}, data: null, observer: null, armedUntil: 0, tracked: false };
+  var state = RF.state = RF.state || { running: false, items: [], refs: {}, seen: {}, asked: {}, comboTries: {}, data: null, observer: null, armedUntil: 0, tracked: false };
   state.asked = state.asked || {};
   state.userSigs = state.userSigs || {}; // fields the user typed in or changed: never filled again on this page
   state.sigOf = state.sigOf || {};       // uid -> stable field name (see dom.scan)
@@ -66,6 +66,10 @@
   function watchUser() {
     if (state.userWatch) return;
     state.userWatch = true;
+    // when the user last scrolled, typed or clicked: page changes right after that are theirs, and an
+    // automatic refill then would scroll the page away from what they are doing
+    var busy = function (e) { if (e.isTrusted && !RF._acting && !(e.target && e.target.closest && isOurUI(e.target))) state.lastUserAt = Date.now(); };
+    ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(function (t) { document.addEventListener(t, busy, { capture: true, passive: true }); });
     var onEdit = function (e) {
       if (!e.isTrusted || RF._acting) return; // RF._acting: our own el.click() on a checkbox/radio
       var t = targetOf(e);
@@ -139,6 +143,22 @@
   function uidNum(uid) { return parseInt(String(uid).slice(1), 10) || 0; }
   function display(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').slice(0, 120); }
   function filled(v) { return v !== undefined && v !== null && String(v).trim() !== ''; }
+
+  // A search-box dropdown the profile could not fill (nothing in its list fits) is tried at most twice per
+  // press of Fill. Each try scrolls to it, opens it and types; the automatic passes after every Add and on
+  // page changes kept doing that every few seconds, pulling the page away from the user.
+  async function applyLimited(w, ref, d, values, numeric) {
+    var el = ref && (ref.el || (ref.members && ref.members[0]));
+    if (!ref || ref.kind !== 'combobox') return apply(ref, d, values, numeric);
+    var bySig = !/^(exp|edu)\./.test(w.key || '') && w.d.sig; // entry forms open fresh boxes with the same name
+    var k = (w.key || '') + '|' + values.slice(0, 3).join('|') + '#' + (state.fillGen || 0);
+    var prev = (el && el.__rfTries && el.__rfTries.k === k && el.__rfTries) || (bySig && state.comboTries && state.comboTries[bySig] && state.comboTries[bySig].k === k && state.comboTries[bySig]) || null;
+    var n = prev ? prev.n : 0;
+    if (n >= 2) return { ok: false, skipped: true };
+    var r = await apply(ref, d, values, numeric);
+    if (!r.ok) { var t = { k: k, n: n + 1 }; if (el) el.__rfTries = t; if (bySig) (state.comboTries = state.comboTries || {})[bySig] = t; }
+    return r;
+  }
 
   // Apply a value to a field. Returns { ok, shown }.
   async function apply(ref, d, values, numeric) {
@@ -652,6 +672,8 @@
       });
       if (!target) { log('Fix: nothing (more) to fix'); break; }
       var anyOpen = function () { var tb = tileBlocks(); return Object.keys(tb).some(function (f) { return tb[f].forms.some(isOpen); }); };
+      var waiting = function () { var tb = tileBlocks(); return Object.keys(tb).some(function (f) { return tb[f].forms.some(function (x) { return isOpen(x) && x.__rfSaveFailed === state.fillGen; }); }); };
+      if (waiting()) { log('Fix: an entry is open for you to finish; fixing other cards after you save it (Fill again)'); break; }
       for (var wt = 0; wt < 20 && anyOpen(); wt++) await D.sleep(250);
       if (anyOpen()) { log('Fix: another form is still open on the page; not opening a second one'); break; }
       state.fixTried[fam + target.entry] = true;
@@ -781,7 +803,7 @@
     if (!alive()) { retire(); return { fields: 0 }; }
     if (state.running) return { busy: true };
     opts = opts || {};
-    if (!opts.auto) { state.dismissed = false; state.adds = {}; state.addProblems = []; state.fixProblems = []; } // the user pressed Fill: back on for this page
+    if (!opts.auto) { state.dismissed = false; state.adds = {}; state.addProblems = []; state.fixProblems = []; state.openProblems = []; state.fillGen = (state.fillGen || 0) + 1; } // the user pressed Fill: back on for this page
     else if (state.dismissed) return { fields: 0 };
     watchUser();
     state.running = true;
@@ -1026,6 +1048,11 @@
         continue;
       }
       var res = w.key ? M.resolve(w.key, w.d, P, ctx) : null;
+      // a Month box when the profile has only the year (education: 2023): nothing to put there
+      if (res && w.d.datePart && !M.datePartValues(res.values[0], w.d.datePart).length) {
+        if (traceable(w)) log('  ' + short(labelFor(w.d)) + ': your profile has only ' + short(res.values[0]) + ', no ' + w.d.datePart);
+        w.partMissing = true; res = null;
+      }
       if (w.existing !== undefined) {
         if (!res || sameAsProfile(w.existing, res, w)) {
           if (!res) stats.skippedExisting++;
@@ -1033,13 +1060,14 @@
           continue;
         }
       }
-      if (!res && traceable(w)) log('  ' + short(w.d.label + (w.d.datePart ? ' (' + w.d.datePart + ')' : '')) + ' #' + ((w.d.groupIndex || 0) + 1) + ': your profile has no value for ' + w.key);
+      if (!res && traceable(w) && !w.partMissing) log('  ' + short(w.d.label + (w.d.datePart ? ' (' + w.d.datePart + ')' : '')) + ' #' + ((w.d.groupIndex || 0) + 1) + ': your profile has no value for ' + w.key);
       if (res && w.d.itiWidget && /^contact\.(phone|altPhone)$/.test(w.key)) await D.setDialCountry(w.ref.el, 'in', '+91');
       if (res) {
         // Workday puts single picks (phone code) in a multi-select container; one country, not three
         w.d.__key = w.key; // apply() needs to know an education field from others (the "Other" school fallback)
-        var r = await apply(w.ref, w.key === 'countryCode' && w.d.multi ? Object.assign({}, w.d, { multi: false }) : w.d, res.values, res.numeric);
-        if (!r.ok && traceable(w)) log('  could not set ' + short(labelFor(w.d)) + ' to ' + short(res.values.slice(0, 3).join(' / ')) + ' (not accepted by the box)');
+        var r = await applyLimited(w, w.ref, w.key === 'countryCode' && w.d.multi ? Object.assign({}, w.d, { multi: false }) : w.d, res.values, res.numeric);
+        if (!r.ok) w.failedVals = res.values;
+        if (!r.ok && !r.skipped && traceable(w)) log('  could not set ' + short(labelFor(w.d)) + ' to ' + short(res.values.slice(0, 3).join(' / ')) + ' (not accepted by the box)');
         if (!r.ok && w.existing !== undefined) { stats.skippedExisting++; continue; } // could not change it: leave the site's value, no "Needs you"
         if (r.ok) {
           items.push({ uid: w.d.uid, label: labelFor(w.d), value: display(r.shown), source: 'profile', key: w.key, canUndo: true, snap: snap, was: w.existing !== undefined ? display(w.existing) : undefined });
@@ -1063,7 +1091,8 @@
       }
       if (/^(exp\.|edu\.auto\.)/.test(w.key || '') && !res) {
         var fam = /^exp\./.test(w.key) ? M.experienceEntries(P).length : M.filledLevels(P).length;
-        if ((w.d.groupIndex || 0) >= fam || !w.d.required) continue;
+        var needSave = elOf(w) && elOf(w).__rfNeedSave; // the site would not save the entry without it
+        if ((w.d.groupIndex || 0) >= fam || (!w.d.required && !needSave)) continue;
         w.noAI = true;
       }
       leftovers.push(w);
@@ -1077,7 +1106,7 @@
       var ans = lw.d.label ? M.matchAnswer(lw.d.label, data.answers) : null;
       if (ans) {
         var snap2 = D.snapshot(lw.ref);
-        var r2 = await apply(lw.ref, lw.d, [ans.a]);
+        var r2 = await applyLimited(lw, lw.ref, lw.d, [ans.a]);
         if (r2.ok) {
           items.push({ uid: lw.d.uid, label: labelFor(lw.d), value: display(r2.shown), source: 'saved', canUndo: true, canSave: false, snap: snap2 });
           D.highlight(lw.ref, 'saved'); stats.saved++;
@@ -1117,7 +1146,7 @@
       var a = aiAnswered[ow.d.uid];
       if (filled(a)) {
         var snap3 = D.snapshot(ow.ref);
-        var r3 = await apply(ow.ref, ow.d, Array.isArray(a) ? a.map(String) : [String(a)]);
+        var r3 = await applyLimited(ow, ow.ref, ow.d, Array.isArray(a) ? a.map(String) : [String(a)]);
         if (r3.ok) {
           items.push({ uid: ow.d.uid, label: labelFor(ow.d), value: display(r3.shown), source: 'ai', canUndo: true, canSave: true, snap: snap3 });
           D.highlight(ow.ref, 'ai'); stats.ai++;
@@ -1127,7 +1156,7 @@
       // 5. Ask the user — only for fields that matter (labelled, or required)
       if ((ow.d.label && ow.d.label.length >= 2) || ow.d.required) {
         if (ow.d.kind === 'checkbox' && !ow.d.required) continue;
-        items.push({ uid: ow.d.uid, label: labelFor(ow.d) || ow.d.placeholder || ow.d.name, source: 'manual', canSave: !ow.noAI && ow.d.groupIndex === undefined && !ow.d.datePart && (M.looksLikeQuestion(ow.d) || ow.d.kind !== 'text'), hint: ow.d.required ? 'Required — fill this in on the page' : 'Fill this in on the page' });
+        items.push({ uid: ow.d.uid, label: labelFor(ow.d) || ow.d.placeholder || ow.d.name, source: 'manual', canSave: !ow.noAI && ow.d.groupIndex === undefined && !ow.d.datePart && (M.looksLikeQuestion(ow.d) || ow.d.kind !== 'text'), hint: elOf(ow) && elOf(ow).__rfNeedSave ? 'Needed to save this entry' : ow.d.required ? 'Required — fill this in on the page' : 'Fill this in on the page' });
         D.highlight(ow.ref, 'manual');
         stats.needs++;
       }
@@ -1145,6 +1174,7 @@
       if (!pl2 || state.dismissed) continue;
       for (var fj = 0; fj < pl2.forms.length; fj++) {
         var form = pl2.forms[fj];
+        if (form.__rfSaveFailed === state.fillGen) continue; // already refused this Fill; it is waiting for the user
         var mine = keep.concat(items).filter(function (it) { var r = scanned.els[it.uid]; var e = r && (r.el || (r.members && r.members[0])); return e && form.contains(e); });
         // save when we filled something in it, or when it is one of the profile's entries and already
         // complete as far as we can tell (a form left open before, e.g. across a page reload)
@@ -1162,11 +1192,38 @@
           (state.addFailed || (state.addFailed = {}))[fam2] = true; // it would not save (site wants more): add no more
           if (form.__rfOpened) {
             // we opened it and the site wants something the profile does not have: close it, say what
-            var miss = Array.prototype.filter.call(form.querySelectorAll('input, textarea, select'), function (i) { return D.isShown(i) && i.type !== 'checkbox' && !i.value; })
-              .map(function (i) { var w0 = all.filter(function (w) { return elOf(w) === i; })[0]; return w0 && w0.d.label; }).filter(Boolean);
-            log('Add: the site would not save the new entry' + (miss.length ? ' (missing: ' + miss.join(', ') + ')' : '') + '; closing it');
-            await cancelItemForm(form);
-            state.addProblems = (state.addProblems || []).concat([(fam2 === 'exp' ? 'a job' : 'an education entry') + (miss.length ? ' (no ' + miss.slice(0, 3).join(', ') + ' in your profile)' : '')]);
+            var missW = Array.prototype.filter.call(form.querySelectorAll('input, textarea, select'), function (i) { return D.isShown(i) && i.type !== 'checkbox' && !i.value; })
+              .map(function (i) { return all.filter(function (w) { return elOf(w) === i; })[0]; }).filter(function (w0) { return w0 && w0.d.label; });
+            var miss = missW.map(function (w0) { return labelOnly(w0); });
+            // why each one is empty: not in the site's list, only a year in the profile, or not in the profile
+            var why = missW.map(function (w0) {
+              if (w0.failedVals) return labelOnly(w0) + ' (' + short(w0.failedVals[0]) + ' is not in the site\'s list)';
+              if (w0.partMissing) return labelOnly(w0) + ' (your profile has only the year)';
+              return labelOnly(w0) + (w0.key ? ' (not in your profile)' : '');
+            });
+            var siteSays = formErrors(form)[0];
+            var what = fam2 === 'exp' ? 'a job' : 'an education entry';
+            if (filledHere) {
+              // keep what we filled: leave the form open and point at what it still needs, so the user
+              // picks those and presses Save instead of typing the whole entry again
+              form.__rfSaveFailed = state.fillGen;
+              var saveBtn = buttonsIn(form.__rfBox || form).filter(function (b) { return SAVE_RE.test(btnName(b)); }).pop();
+              log('Add: the site would not save the new entry' + (miss.length ? ' (empty: ' + miss.join(', ') + ')' : '') + '; leaving it open for you to finish');
+              missW.forEach(function (w0) {
+                var e0 = elOf(w0); if (e0) e0.__rfNeedSave = true; // later passes keep listing it
+                var row = state.items.filter(function (it) { return it.uid === w0.d.uid; })[0];
+                if (row && row.source !== 'manual') return;
+                if (row) state.items.splice(state.items.indexOf(row), 1);
+                state.items.unshift({ uid: w0.d.uid, label: labelFor(w0.d), source: 'manual', hint: 'Needed to save this entry' + (w0.partMissing ? ' (your profile has only the year)' : '') });
+                D.highlight(w0.ref, 'manual');
+                stats.needs++;
+              });
+              state.openProblems = (state.openProblems || []).concat([what + ' is filled in and left open' + (siteSays ? ' (the site says: ' + siteSays.replace(/\.$/, '') + ')' : '') + ': fill ' + (miss.length ? miss.slice(0, 4).join(', ') : 'what the site marks') + ', then press ' + (saveBtn ? short(btnName(saveBtn)) : 'Save')]);
+            } else {
+              log('Add: the site would not save the new entry' + (miss.length ? ' (missing: ' + miss.join(', ') + ')' : '') + '; closing it');
+              await cancelItemForm(form);
+              state.addProblems = (state.addProblems || []).concat([what + ' (' + (siteSays ? siteSays.replace(/\.$/, '') + '; ' : '') + (why.length ? 'empty: ' + why.slice(0, 4).join(', ') : 'the site wants more') + ')']);
+            }
           }
         }
       }
@@ -1193,7 +1250,9 @@
       var needExp = tileNeed('exp'), needEdu = tileNeed('edu');
       if (!tried.exp && (needExp === null ? expN > groups.exp : needExp)) more = 'exp';
       else if (!tried.edu && (needEdu === null ? eduN > groups.edu && (groups.edu >= 1 || !levelEdu) : needEdu)) more = 'edu';
-      if (!more && (expN > groups.exp || eduN > groups.edu)) log('Add: not adding (jobs on page ' + groups.exp + ' of ' + expN + ', education ' + groups.edu + ' of ' + eduN + (tried.exp ? ', jobs: an earlier add did not work' : '') + (tried.edu ? ', education: an earlier add did not work' : '') + ')');
+      var onPage = function (f, n) { return plan[f] ? n - plan[f].missing.length : groups[f]; }; // card lists: entries shown as cards
+      var expOn = onPage('exp', expN), eduOn = onPage('edu', eduN);
+      if (!more && (expN > expOn || eduN > eduOn)) log('Add: not adding (jobs on page ' + expOn + ' of ' + expN + ', education ' + eduOn + ' of ' + eduN + (tried.exp ? ', jobs: an earlier add did not work' : '') + (tried.edu ? ', education: an earlier add did not work' : '') + ')');
       if (more) {
         var famRe = more === 'exp' ? /^exp\./ : /^edu\.auto\./;
         var famFields = all.filter(function (w) { return w.key && famRe.test(w.key); });
@@ -1261,6 +1320,7 @@
   }
 
   // Repeated blocks get their heading, so five "Country" rows say which job they belong to.
+  function labelOnly(w) { return String(w.d.label || '') + (w.d.datePart ? ' (' + w.d.datePart + ')' : ''); }
   function labelFor(d) {
     var l = d.datePart ? d.label + ' (' + d.datePart + ')' : d.label;
     if (d.groupIndex !== undefined && d.section && l && d.section.toLowerCase().indexOf(String(l).toLowerCase()) === -1) l += ', ' + d.section;
@@ -1289,9 +1349,16 @@
   function checkForNewFields() {
     if (!alive()) { retire(); return; }
     if (state.running || !state.observer || state.dismissed) return;
+    // the user is scrolling or typing: what changed is probably their doing (a list they opened, a field
+    // the site redrew as they typed). Look again once they pause, instead of jumping to it now.
+    if (Date.now() - (state.lastUserAt || 0) < 2500) { clearTimeout(state.recheck); state.recheck = setTimeout(checkForNewFields, 1500); return; }
     var s = D.scan();
+    var act = document.activeElement;
     var fresh = s.descs.filter(function (d) {
       if (state.seen[d.sig] || state.userSigs[d.sig] || d.kind === 'file' || M.isSensitive(d)) return false;
+      var el = s.els[d.uid] && (s.els[d.uid].el || (s.els[d.uid].members || [])[0]);
+      // a search box inside an open dropdown list, or the field the user is in: not a new field to fill
+      if (el && (el === act || (el.closest && el.closest('[role="listbox"], [role="menu"], [role="grid"], [role="tooltip"]')))) return false;
       return !filled(D.currentValue(s.els[d.uid])) && M.classify(d);
     });
     s.descs.forEach(function (d) { state.seen[d.sig] = true; state.sigOf[d.uid] = d.sig; });
@@ -1321,7 +1388,8 @@
       if (replaced) parts.push('Replaced ' + replaced + ' value(s) the site had filled that did not match your profile (↺ puts one back).');
       if (kept) parts.push('Kept ' + kept + ' answer(s) already on the page that your profile has nothing for. "Overwrite" in Settings replaces those too.');
       if (state.fixProblems && state.fixProblems.length) parts.push('Could not save ' + state.fixProblems.slice(0, 3).join('; ') + '. Fix ' + (state.fixProblems.length === 1 ? 'it' : 'them') + ' on the page.');
-      if (state.addProblems && state.addProblems.length) parts.push('Could not add ' + state.addProblems.slice(0, 3).join('; ') + '. Add the missing details in Settings, then Fill again.');
+      if (state.openProblems && state.openProblems.length) parts.push('Almost done: ' + state.openProblems.slice(0, 2).join('; ') + '.');
+      if (state.addProblems && state.addProblems.length) parts.push('Could not add ' + state.addProblems.slice(0, 3).join('; ') + '. Add ' + (state.addProblems.length === 1 ? 'it' : 'them') + ' with the site\'s Add button.');
       var odd = bulletCards();
       if (odd.length) parts.push(odd.length + ' entr' + (odd.length === 1 ? 'y shows' : 'ies show') + ' résumé text as the company (' + odd.slice(0, 2).map(function (t) { return '“' + t.label.slice(0, 40) + '”'; }).join(', ') + '). Add ' + (odd.length === 1 ? 'that job' : 'those jobs') + ' to your profile, then Fill again.');
       if (parts.length) s.note = parts.join(' ');

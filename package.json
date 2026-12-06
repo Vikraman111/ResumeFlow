@@ -1,6 +1,6 @@
 {
   "name": "resumeflow",
-  "version": "3.1.15",
+  "version": "3.1.17",
   "private": true,
   "description": "Browser extension that fills Indian job application forms from a saved profile, with optional AI (Groq, OpenAI, Anthropic, OpenRouter, Gemini or a local model).",
   "license": "MIT",
