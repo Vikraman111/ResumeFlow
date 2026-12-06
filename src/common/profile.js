@@ -16,6 +16,7 @@
   ];
 
   var YES_NO = ['Yes', 'No'];
+  var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var NOTICE = [
     { value: '0', label: 'Immediate joiner' }, { value: '15', label: '15 days' }, { value: '30', label: '30 days (1 month)' },
     { value: '45', label: '45 days' }, { value: '60', label: '60 days (2 months)' }, { value: '90', label: '90 days (3 months)' }
@@ -29,7 +30,10 @@
     f.push({ path: prefix + '.school', label: opts.schoolLabel, placeholder: opts.schoolPh, important: opts.important });
     if (opts.university) f.push({ path: prefix + '.university', label: 'University', placeholder: 'Anna University' });
     if (opts.city) f.push({ path: prefix + '.city', label: 'City', placeholder: 'Chennai' });
+    var monthHelp = 'Optional. Some sites (Oracle) need the month to save an education entry.';
+    if (opts.startYear) f.push({ path: prefix + '.startMonth', label: 'Start month', type: 'select', options: MONTH_NAMES, help: monthHelp });
     if (opts.startYear) f.push({ path: prefix + '.startYear', label: 'Start year', type: 'number', placeholder: '2020' });
+    if (opts.startYear) f.push({ path: prefix + '.endMonth', label: 'End month', type: 'select', options: MONTH_NAMES, help: monthHelp });
     f.push({ path: prefix + '.year', label: opts.yearLabel || 'Year of passing', type: 'number', placeholder: '2024', important: opts.important });
     f.push({ path: prefix + '.percentage', label: 'Percentage (%)', type: 'number', placeholder: '85.4', help: 'Fill percentage, CGPA or both — the form decides which one is used.' });
     f.push({ path: prefix + '.cgpa', label: 'CGPA (out of 10)', type: 'number', placeholder: '8.6' });

@@ -580,15 +580,19 @@ await check('oracle tiles: "Developed CWB" as the company (a résumé bullet), t
   await bu.close();
 });
 
-await check('oracle tiles: an entry the site will not save (needs details the profile lacks) is cancelled and explained, not left open', async () => {
+await check('oracle tiles: an entry the site will not save (needs details the profile lacks) stays open with what was filled, and says what is missing', async () => {
   const ns = await context.newPage();
   await ns.goto(`http://localhost:${pA}/oracle-items.html?nosave`);
   await fillPage(ns);
   await ns.waitForTimeout(3000);
-  assert.equal(await ns.$$eval('.profile-item-content--form', (f) => f.length), 0, 'a form was left open');
+  assert.equal(await ns.$$eval('.profile-item-content--form', (f) => f.length), 1, 'the refused form should stay open (one form)');
+  const filledIn = await ns.$$eval('.profile-item-content--form input, .profile-item-content--form textarea', (els) => els.filter((e) => e.type !== 'checkbox' && e.value).length);
+  assert.ok(filledIn > 0, 'what was filled in the open form was lost');
   assert.equal(await ns.evaluate(() => window.__data.edu.length), 3, 'education entries changed in number');
   const p = await panelOf(ns);
-  assert.match(p.text, /Could not add an education entry/);
+  assert.match(p.text, /left open/);
+  assert.match(p.text, /Major/);
+  assert.match(p.text, /Needed to save this entry/);
   const rows = await ns.evaluate(() => [...document.getElementById('resumeflow-ui-host').shadowRoot.querySelectorAll('.junk-row')].map((r) => r.textContent));
   assert.ok(!rows.some((t) => /Kendriya/.test(t)), 'a real school was offered for removal: ' + JSON.stringify(rows));
   await ns.close();
